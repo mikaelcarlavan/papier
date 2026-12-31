@@ -173,16 +173,23 @@ final class DestinationTest extends TestCase
         [$doc, $p1, $p2] = $this->twoPageDocument();
         $this->addOutline($doc, $p1, $p2);
 
-        $file = tempnam(sys_get_temp_dir(), 'papier_dest_');
-        $this->assertNotFalse($file);
-        try {
-            file_put_contents($file, $doc->toString());
-            $json = shell_exec(escapeshellarg($qpdf) . ' --json --json-key=outlines ' . escapeshellarg($file) . ' 2>/dev/null');
-        } finally {
-            @unlink($file);
-        }
+        [$exitCode, $json, $errors] = $this->withPdfFile(
+            $doc->toString(),
+            static function (string $file) use ($qpdf): array {
+                $errorFile = $file . '.err';
+                exec(
+                    escapeshellarg($qpdf) . ' --json --json-key=outlines ' . escapeshellarg($file)
+                        . ' 2> ' . escapeshellarg($errorFile),
+                    $output,
+                    $exitCode,
+                );
+                return [$exitCode, implode("\n", $output), (string) @file_get_contents($errorFile)];
+            },
+        );
 
-        $data = json_decode((string) $json, true);
+        $this->assertSame(0, $exitCode, "qpdf --json reported problems:\n" . $errors);
+
+        $data = json_decode($json, true);
         $this->assertIsArray($data);
         $outlines = $data['outlines'] ?? null;
         $this->assertIsArray($outlines);

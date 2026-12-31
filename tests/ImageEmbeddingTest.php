@@ -79,18 +79,14 @@ final class ImageEmbeddingTest extends TestCase
             ->encrypt('secret', 'owner', StandardSecurityHandler::PERM_ALL, $algorithm)
             ->toString();
 
-        $file = tempnam(sys_get_temp_dir(), 'papier_img_');
-        $this->assertNotFalse($file);
-        try {
-            file_put_contents($file, $pdf);
+        [$exitCode, $output] = $this->withPdfFile($pdf, static function (string $file) use ($qpdf): array {
             exec(
                 escapeshellarg($qpdf) . ' --password=secret --check ' . escapeshellarg($file) . ' 2>&1',
                 $output,
                 $exitCode,
             );
-        } finally {
-            @unlink($file);
-        }
+            return [$exitCode, $output];
+        });
 
         $this->assertSame(0, $exitCode, "qpdf --check reported problems:\n" . implode("\n", $output));
     }

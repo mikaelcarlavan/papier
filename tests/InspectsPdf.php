@@ -8,8 +8,8 @@ use Papier\Objects\{PdfArray, PdfDictionary, PdfIndirectReference, PdfObject, Pd
 use Papier\Parser\PdfParser;
 
 /**
- * Helpers for asserting on the object structure of a generated PDF, read back
- * with the library's own parser.
+ * Helpers for inspecting a generated PDF: its object structure, read back with
+ * the library's own parser, and a temporary file to hand to an external reader.
  */
 trait InspectsPdf
 {
@@ -86,5 +86,35 @@ trait InspectsPdf
     private function withoutFileId(string $pdf): string
     {
         return (string) preg_replace('/\/ID\s*\[\s*<[0-9A-Fa-f]*>\s*<[0-9A-Fa-f]*>\s*\]/', '/ID []', $pdf);
+    }
+
+    /**
+     * Write $pdf to a file an external program can open, hand its path to
+     * $use, and remove the file again.
+     *
+     * The file is named document.pdf and sits in a directory of its own.
+     * qpdf on the CI runners refuses to open the extension-less file that
+     * tempnam() creates directly in the temporary directory ("Permission
+     * denied"), while it reads a .pdf file in a subdirectory.
+     *
+     * @template T
+     * @param callable(string): T $use
+     * @return T
+     */
+    private function withPdfFile(string $pdf, callable $use): mixed
+    {
+        $dir = sys_get_temp_dir() . '/papier_test_' . bin2hex(random_bytes(8));
+        $this->assertTrue(mkdir($dir, 0777, true), "could not create $dir");
+        $file = $dir . '/document.pdf';
+
+        try {
+            $this->assertNotFalse(file_put_contents($file, $pdf), "could not write $file");
+            return $use($file);
+        } finally {
+            foreach (glob($dir . '/*') ?: [] as $leftover) {
+                @unlink($leftover);
+            }
+            @rmdir($dir);
+        }
     }
 }
