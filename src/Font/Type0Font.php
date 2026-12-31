@@ -217,8 +217,9 @@ final class Type0Font extends Font
             $this->toUnicodeRef = new PdfIndirectReference($allocate($toUni));
         }
 
-        // 5. Update BaseFont with the subset tag.
-        $this->baseFont = $tagged;
+        // 5. Write BaseFont with the subset tag.  $this->baseFont keeps the
+        //    untagged name: the tag is derived from it, so tagging it in place
+        //    would stack a new tag on every generation.
         $this->dictionary->set('BaseFont', new PdfName($tagged));
     }
 

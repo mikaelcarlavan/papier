@@ -3,6 +3,38 @@
 <h1>Changelog</h1>
 <p class="lead">All notable changes to this project are documented here.</p>
 
+<h2 id="3-1-0">[3.1.0] &mdash; 2026-12-31</h2>
+<p>Correctness fixes in the writer. The objects a document is built from are no longer modified while it is written: nested objects are resolved into indirect objects and references in a separate pass, on copies. That removes a family of defects around destinations, layers, encryption and generating a document more than once.</p>
+
+<h3 id="3-1-0-fixed">Fixed</h3>
+<ul>
+  <li><strong>Accented text in the standard fonts</strong> &mdash; the twelve standard text fonts (the Helvetica, Times and Courier families) now declare <code>/Encoding /WinAnsiEncoding</code>. Text is written as Windows-1252 bytes, but without that entry readers used the fonts' built-in encoding, so characters outside ASCII such as <code>é</code>, <code>ü</code>, <code>—</code>, <code>×</code> and <code>€</code> came out wrong or missing. Symbol and ZapfDingbats keep their built-in encoding.</li>
+  <li><strong>Destinations</strong> &mdash; bookmarks, named destinations, the open action, link annotations and <code>GoToAction</code> now refer to the target page object. They used to embed a copy of the page dictionary, which readers could not resolve to a page. The <code>/Parent</code> of top-level bookmarks now points to the outline root; it pointed to the wrong object.</li>
+  <li><strong>Generating a document more than once</strong> &mdash; <code>toString()</code> and <code>save()</code> can be called repeatedly on the same <code>PdfDocument</code>. Later generations used to lose their images, stack a new subset tag on embedded Unicode fonts and, in an encrypted document, encrypt data that was already encrypted.</li>
+  <li><strong>Encrypted PNG images with an alpha channel</strong> &mdash; the soft mask was written twice and, in an encrypted document, encrypted twice, so the image could not be decoded. This affected all four algorithms.</li>
+  <li><strong>Layers</strong> &mdash; each optional content group is written once, and the <code>/OCGs</code> list, the default configuration, the pages' <code>/Properties</code> and membership dictionaries all refer to that object. Groups used to be copied inline at each use, so a layer set to hidden was still shown.</li>
+  <li><strong>Streams in colour spaces</strong> &mdash; a stream nested anywhere in the object graph is now written as an indirect object. Colour-space resources were not covered: an ICC-based colour space added to a page's resources produced an invalid file.</li>
+  <li><strong>Annotations that refer to each other</strong> &mdash; a note and its popup linked with <code>setPopup()</code> and <code>setParent()</code> are written as references to each other. Generating such a document used to exhaust memory.</li>
+  <li><strong><code>XYZDestination::create()</code></strong> &mdash; <code>$left</code>, <code>$top</code> and <code>$zoom</code> now default to <code>null</code>, so the three-argument call shown in the README works. It used to throw an <code>ArgumentCountError</code>.</li>
+</ul>
+
+<h3 id="3-1-0-changed">Changed</h3>
+<ul>
+  <li>A stream used in several places, such as a form XObject shared by two pages, is written once.</li>
+  <li>The soft mask of a PNG image is no longer listed among the page's XObject resources; it is reached through the image's <code>/SMask</code> entry only.</li>
+  <li><code>Type0Font::getBaseFont()</code> returns the font name without its subset tag, before and after generation.</li>
+</ul>
+
+<h3 id="3-1-0-added">Added</h3>
+<ul>
+  <li><code>OCProperties::getOCGs()</code> returns the registered optional content groups.</li>
+</ul>
+
+<h3 id="3-1-0-notes">Notes</h3>
+<ul>
+  <li>Output is not byte-identical to 3.0.0: the standard text fonts gain an <code>/Encoding</code> entry, and object numbers differ in documents that contain images, patterns or other nested streams.</li>
+</ul>
+
 <h2 id="3-0-0">[3.0.0] &mdash; 2026-07-01</h2>
 <p>Type-safe public API: stringly-typed and loosely-typed parameters are replaced with enums and a fluent builder. Invalid values are now caught at the type level instead of silently producing a wrong PDF, and IDE autocompletion makes the options discoverable.</p>
 

@@ -37,6 +37,9 @@ use Papier\Objects\{PdfArray, PdfDictionary, PdfInteger, PdfName, PdfObject};
  */
 final class Type1Font extends Font
 {
+    /** Standard fonts that keep their built-in encoding. */
+    private const SYMBOLIC_STANDARD_FONTS = ['Symbol', 'ZapfDingbats'];
+
     private Encoding        $encoding;
     private ?FontDescriptor $descriptor  = null;
     private ?PdfObject      $widthsArray = null;
@@ -46,7 +49,9 @@ final class Type1Font extends Font
     /**
      * @param string        $baseFont  PDF base-font name (e.g. `Helvetica`).
      * @param Encoding|null $encoding  Character encoding; defaults to WinAnsiEncoding.
-     *                                 Encoding is omitted for the 14 standard fonts.
+     *                                 It is written to `/Encoding` for every font
+     *                                 except Symbol and ZapfDingbats, which keep
+     *                                 their built-in encoding.
      */
     public function __construct(
         private readonly string $baseFont,
@@ -66,8 +71,8 @@ final class Type1Font extends Font
     /**
      * Override the character encoding (`/Encoding`).
      *
-     * Not needed for the 14 standard fonts; required when using non-default
-     * encodings with custom Type 1 fonts.
+     * Defaults to WinAnsiEncoding, which is what the text-showing operators
+     * of this library write.  Ignored for Symbol and ZapfDingbats.
      *
      * @param Encoding $encoding  Encoding object (e.g. `WinAnsiEncoding`).
      */
@@ -120,8 +125,12 @@ final class Type1Font extends Font
 
     public function getDictionary(): PdfDictionary
     {
-        // Encoding is omitted for standard fonts (viewer uses built-in encoding)
-        if (!StandardFonts::isStandard($this->baseFont)) {
+        // Text is written as Windows-1252 bytes (see Font::encodeText()), so the
+        // dictionary has to declare the encoding: without /Encoding a reader uses
+        // the font's built-in one — StandardEncoding for the twelve standard text
+        // fonts — and every accented letter comes out wrong.  Symbol and
+        // ZapfDingbats are symbolic: the Latin encodings do not apply to them.
+        if (!in_array($this->baseFont, self::SYMBOLIC_STANDARD_FONTS, true)) {
             $this->dictionary->set('Encoding', $this->encoding->toPdfObject());
         }
         if ($this->widthsArray !== null) {

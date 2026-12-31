@@ -31,6 +31,20 @@ final class OCProperties
     }
 
     /**
+     * The registered optional content groups, in registration order.
+     *
+     * The writer makes each of them an indirect object of its own, so that the
+     * `/OCGs` list, the default configuration and the pages' `/Properties`
+     * all refer to the same object.
+     *
+     * @return OCGroup[]
+     */
+    public function getOCGs(): array
+    {
+        return $this->allOCGs;
+    }
+
+    /**
      * Set the default viewing configuration (`/D` entry).
      *
      * Determines which groups are visible when the document is first opened.

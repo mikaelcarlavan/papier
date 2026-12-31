@@ -188,8 +188,8 @@ final class Image implements Element
                 $img  = new PngImage($this->bytes);
                 $mask = $img->getSMaskStream();
                 if ($mask !== null) {
-                    $maskName = $name . '_mask';
-                    $resources->addXObject($maskName, $mask);
+                    // The mask is reached through the image's /SMask entry; it
+                    // is not drawn by name, so it is not a page resource.
                     $img->getStream()->getDictionary()->set('SMask', $mask);
                 }
             }
