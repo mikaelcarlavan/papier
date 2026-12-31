@@ -202,7 +202,10 @@ function render_toc(array $toc): string
 
     $items = '';
     foreach ($toc as $h) {
-        $items .= '<li class="lvl-' . $h['level'] . '"><a href="#' . e($h['id']) . '">' . e($h['text']) . '</a></li>';
+        // strip_tags() leaves HTML entities in the heading text. Decode them before
+        // escaping, or "&mdash;" is escaped a second time and shows up literally.
+        $text   = html_entity_decode($h['text'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $items .= '<li class="lvl-' . $h['level'] . '"><a href="#' . e($h['id']) . '">' . e($text) . '</a></li>';
     }
 
     return '<aside class="toc"><h4>On this page</h4><ul>' . $items . '</ul></aside>';
