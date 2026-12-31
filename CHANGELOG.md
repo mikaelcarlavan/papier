@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [3.2.0] - 2026-12-31
 
 Fonts and text strings. The standard fonts are measured with their own
 metrics, a font is checked before it is embedded, and text a person reads —

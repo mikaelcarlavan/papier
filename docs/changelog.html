@@ -54,10 +54,10 @@
 <h1>Changelog</h1>
 <p class="lead">All notable changes to this project are documented here.</p>
 
-<h2 id="unreleased">[Unreleased]</h2>
+<h2 id="3-2-0">[3.2.0] &mdash; 2026-12-31</h2>
 <p>Fonts and text strings. The standard fonts are measured with their own metrics, a font is checked before it is embedded, and text a person reads &mdash; field names, attachment names, signer details &mdash; is written in an encoding readers understand.</p>
 
-<h3 id="unreleased-fixed">Fixed</h3>
+<h3 id="3-2-0-fixed">Fixed</h3>
 <ul>
   <li><strong>Widths of the standard fonts</strong> &mdash; text in a bold or italic standard font is now measured with the widths of that font. The four Helvetica faces shared one table and the four Times faces another, each holding the widths of the regular face, and the Times table stopped at ASCII; Symbol and ZapfDingbats were given 500 for every character. Regular Helvetica was affected too: the apostrophe had the width of a curly quote, and the typographic quotes, the dashes, <code>…</code>, <code>€</code> and <code>œ</code> (codes 128 to 159) that of a space. Text that is right-aligned, centred, justified or wrapped was misplaced as a result: a bold table header aligned to the right ended a few points past the numbers below it. The tables now hold the advance widths of the fonts' Adobe Font Metrics (AFM) files, for all 14 fonts.</li>
   <li><strong>Files that are not fonts</strong> &mdash; <code>addFont()</code>, <code>addUnicodeFont()</code>, <code>TrueTypeFont</code> and <code>Type0Font</code> check that what they are given is a single TrueType or OpenType font before they read or embed it. Any existing file used to be embedded as a font program whatever it contained &mdash; a text file included &mdash; and a truncated font was embedded as it was, after a stream of PHP warnings. A TrueType collection (<code>.ttc</code>), a WOFF file or a Type 1 font is refused with a message that names the format; a damaged font, with one that says what is missing.</li>
@@ -66,20 +66,20 @@
   <li><strong>MIME type of attachments</strong> &mdash; the <code>/Subtype</code> of an embedded file is written as a name, as the specification requires (<code>/text#2Fplain</code>). It was written as a string, and qpdf, for one, then reports no MIME type for the file.</li>
 </ul>
 
-<h3 id="unreleased-changed">Changed</h3>
+<h3 id="3-2-0-changed">Changed</h3>
 <ul>
   <li><code>PdfString::text()</code> writes text made only of printable ASCII as a plain literal string &mdash; <code>(Invoice 42)</code> &mdash; and keeps UTF-16BE with a byte order mark for everything else. Both are valid text strings and readers show the same text; the ASCII form is shorter and readable in the file. A value that is not valid UTF-8 is kept byte for byte, so a string that is already encoded goes through unchanged.</li>
   <li>A character that a standard font has no glyph for, such as a tab, is measured as a space of that font. In the Times fonts it was measured as 500 units, twice the width of their space.</li>
   <li>A font path that names a directory is reported as a missing font file.</li>
 </ul>
 
-<h3 id="unreleased-added">Added</h3>
+<h3 id="3-2-0-added">Added</h3>
 <ul>
   <li><code>TrueTypeParser::assertFont()</code> checks the contents of a font file and throws an <code>InvalidArgumentException</code> that says why it is refused.</li>
   <li><code>StandardFonts::closestName()</code> returns the standard font name closest to a given name, or <code>null</code>.</li>
 </ul>
 
-<h3 id="unreleased-notes">Notes</h3>
+<h3 id="3-2-0-notes">Notes</h3>
 <ul>
   <li>Output is not byte-identical to 3.1.0. Text in a bold or italic standard font can move or wrap differently where its width matters, and text strings made of ASCII are written in their shorter form.</li>
   <li><code>addFont()</code> is stricter: code that passed an unknown font name, or the path of a file that is not a TrueType or OpenType font, now gets an <code>InvalidArgumentException</code>. It used to get a document, written with that name or with that file embedded as it was. To refer to a font that is neither standard nor embedded, build a <code>Type1Font</code> and pass it to <code>registerFont()</code>.</li>
@@ -177,7 +177,7 @@
 </article>
   </main>
 
-  <aside class="toc"><h4>On this page</h4><ul><li class="lvl-2"><a href="#unreleased">[Unreleased]</a></li><li class="lvl-3"><a href="#unreleased-fixed">Fixed</a></li><li class="lvl-3"><a href="#unreleased-changed">Changed</a></li><li class="lvl-3"><a href="#unreleased-added">Added</a></li><li class="lvl-3"><a href="#unreleased-notes">Notes</a></li><li class="lvl-2"><a href="#3-1-0">[3.1.0] — 2026-12-31</a></li><li class="lvl-3"><a href="#3-1-0-fixed">Fixed</a></li><li class="lvl-3"><a href="#3-1-0-changed">Changed</a></li><li class="lvl-3"><a href="#3-1-0-added">Added</a></li><li class="lvl-3"><a href="#3-1-0-notes">Notes</a></li><li class="lvl-2"><a href="#3-0-0">[3.0.0] — 2026-07-01</a></li><li class="lvl-3"><a href="#3-0-0-breaking-changes">Breaking changes</a></li><li class="lvl-3"><a href="#3-0-0-added">Added</a></li><li class="lvl-3"><a href="#3-0-0-notes">Notes</a></li></ul></aside>
+  <aside class="toc"><h4>On this page</h4><ul><li class="lvl-2"><a href="#3-2-0">[3.2.0] — 2026-12-31</a></li><li class="lvl-3"><a href="#3-2-0-fixed">Fixed</a></li><li class="lvl-3"><a href="#3-2-0-changed">Changed</a></li><li class="lvl-3"><a href="#3-2-0-added">Added</a></li><li class="lvl-3"><a href="#3-2-0-notes">Notes</a></li><li class="lvl-2"><a href="#3-1-0">[3.1.0] — 2026-12-31</a></li><li class="lvl-3"><a href="#3-1-0-fixed">Fixed</a></li><li class="lvl-3"><a href="#3-1-0-changed">Changed</a></li><li class="lvl-3"><a href="#3-1-0-added">Added</a></li><li class="lvl-3"><a href="#3-1-0-notes">Notes</a></li><li class="lvl-2"><a href="#3-0-0">[3.0.0] — 2026-07-01</a></li><li class="lvl-3"><a href="#3-0-0-breaking-changes">Breaking changes</a></li><li class="lvl-3"><a href="#3-0-0-added">Added</a></li><li class="lvl-3"><a href="#3-0-0-notes">Notes</a></li></ul></aside>
 </div>
 
 <footer class="footer">
