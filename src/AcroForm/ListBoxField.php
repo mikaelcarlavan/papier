@@ -82,8 +82,8 @@ final class ListBoxField extends FormField
         $opt = new PdfArray();
         foreach ($this->options as $value => $label) {
             $pair = new PdfArray();
-            $pair->add(new PdfString((string)$value));
-            $pair->add(new PdfString($label));
+            $pair->add(PdfString::text((string)$value));
+            $pair->add(PdfString::text($label));
             $opt->add($pair);
         }
         $this->dict->set('Opt', $opt);

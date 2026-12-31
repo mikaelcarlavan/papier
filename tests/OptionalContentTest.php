@@ -7,7 +7,7 @@ namespace Papier\Tests;
 use PHPUnit\Framework\TestCase;
 use Papier\Content\ContentStream;
 use Papier\Encryption\{EncryptionAlgorithm, StandardSecurityHandler};
-use Papier\Objects\{PdfArray, PdfDictionary, PdfIndirectReference, PdfName, PdfString};
+use Papier\Objects\{PdfArray, PdfDictionary, PdfIndirectReference, PdfName};
 use Papier\OptionalContent\{OCGroup, OCMembership, OCProperties};
 use Papier\Parser\PdfParser;
 use Papier\PdfDocument;
@@ -140,15 +140,5 @@ final class OptionalContentTest extends TestCase
         $doc->setOCProperties($properties);
 
         return $doc;
-    }
-
-    /** Decode a UTF-16BE (BOM) text string. */
-    private function textOf(?\Papier\Objects\PdfObject $string): string
-    {
-        $this->assertInstanceOf(PdfString::class, $string);
-        $value = $string->getValue();
-        $this->assertStringStartsWith("\xFE\xFF", $value);
-
-        return mb_convert_encoding(substr($value, 2), 'UTF-8', 'UTF-16BE');
     }
 }

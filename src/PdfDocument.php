@@ -672,7 +672,7 @@ final class PdfDocument
             $labelDict->set('S', new PdfName($style->value));
         }
         if ($prefix !== '') {
-            $labelDict->set('P', new PdfString($prefix));
+            $labelDict->set('P', PdfString::text($prefix));
         }
         if ($startValue !== 1) {
             $labelDict->set('St', new PdfInteger($startValue));

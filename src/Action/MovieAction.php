@@ -35,7 +35,7 @@ final class MovieAction extends Action
         parent::__construct();
         $this->dict->set('Operation', new PdfName($operation));
         if ($annotation !== null) { $this->dict->set('Annotation', $annotation); }
-        if ($title !== null)      { $this->dict->set('T', new PdfString($title)); }
+        if ($title !== null)      { $this->dict->set('T', PdfString::text($title)); }
     }
 
     public function getSubtype(): string { return 'Movie'; }

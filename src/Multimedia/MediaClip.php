@@ -33,7 +33,7 @@ final class MediaClip
         $this->dict->set('S',    new PdfName('MCD'));
 
         if ($name !== null) {
-            $this->dict->set('N', new PdfString($name));
+            $this->dict->set('N', PdfString::text($name));
         }
 
         $this->dict->set('D',  $fileSpec);

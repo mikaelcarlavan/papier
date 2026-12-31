@@ -7,11 +7,14 @@ namespace Papier\Tests;
 use PHPUnit\Framework\TestCase;
 use Papier\PdfDocument;
 use Papier\Elements\Text;
+use Papier\Objects\PdfName;
 use Papier\Parser\PdfParser;
 use Papier\Signature\PdfSigner;
 
 final class PdfSignerTest extends TestCase
 {
+    use InspectsPdf;
+
     private string $certPem = '';
     private string $keyPem  = '';
 
@@ -74,6 +77,46 @@ final class PdfSignerTest extends TestCase
         $this->assertStringContainsString(hex2bin('06092a864886f70d010702'), $der);
 
         $this->assertOpensslVerifies($signed);
+    }
+
+    /**
+     * The signer's name, the reason, the place and the contact details are
+     * text strings: accented text has to reach a reader as it was given, and
+     * the signature still has to cover it.
+     */
+    public function testSignerInformationIsWrittenAsTextStrings(): void
+    {
+        $signed = (new PdfSigner($this->certPem, $this->keyPem))
+            ->setName('Zoé Müller')
+            ->setReason('Approuvé')
+            ->setLocation('Besançon')
+            ->setContactInfo('zoé@example.com')
+            ->sign($this->unsigned());
+
+        $parser = $this->parsePdf($signed);
+        $entry  = fn (string $key) => $this->dig($parser, $parser->getCatalog(), 'AcroForm', 'Fields', 0, 'V', $key);
+
+        $type = $entry('Type');
+        $this->assertInstanceOf(PdfName::class, $type);
+        $this->assertSame('Sig', $type->getValue());
+        $this->assertSame('Zoé Müller', $this->textOf($entry('Name')));
+        $this->assertSame('Approuvé', $this->textOf($entry('Reason')));
+        $this->assertSame('Besançon', $this->textOf($entry('Location')));
+        $this->assertSame('zoé@example.com', $this->textOf($entry('ContactInfo')));
+
+        $this->assertOpensslVerifies($signed);
+    }
+
+    /** Text made of ASCII is written as it always was. */
+    public function testAsciiSignerInformationStaysALiteralString(): void
+    {
+        $signed = (new PdfSigner($this->certPem, $this->keyPem))
+            ->setName('Papier Test')->setReason('Approved (final)')->setLocation('Paris')
+            ->sign($this->unsigned());
+
+        $this->assertStringContainsString('/Name (Papier Test)', $signed);
+        $this->assertStringContainsString('/Reason (Approved \(final\))', $signed);
+        $this->assertStringContainsString('/Location (Paris)', $signed);
     }
 
     /**

@@ -48,7 +48,7 @@ abstract class FormField
         protected string $partialName,
     ) {
         $this->dict = new PdfDictionary();
-        $this->dict->set('T', new PdfString($partialName));
+        $this->dict->set('T', PdfString::text($partialName));
     }
 
     /**
@@ -152,7 +152,7 @@ abstract class FormField
      */
     public function setMappingName(string $name): static
     {
-        $this->dict->set('TM', new PdfString($name));
+        $this->dict->set('TM', PdfString::text($name));
         return $this;
     }
 

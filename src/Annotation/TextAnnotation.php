@@ -58,7 +58,7 @@ final class TextAnnotation extends Annotation
      */
     public function setState(string $state): static
     {
-        $this->dict->set('State', new PdfString($state));
+        $this->dict->set('State', PdfString::text($state));
         return $this;
     }
 
@@ -69,7 +69,7 @@ final class TextAnnotation extends Annotation
      */
     public function setStateModel(string $model): static
     {
-        $this->dict->set('StateModel', new PdfString($model));
+        $this->dict->set('StateModel', PdfString::text($model));
         return $this;
     }
 }

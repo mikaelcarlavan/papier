@@ -128,9 +128,10 @@ final class PdfSigner
         return $s;
     }
 
+    /** The PDF syntax of a text string: the name, reason, location and contact are text. */
     private function litStr(string $v): string
     {
-        return (new PdfString($v))->toString();
+        return PdfString::text($v)->toString();
     }
 
     /** Produce a detached PKCS#7 (CMS) signature in DER form over $data. */

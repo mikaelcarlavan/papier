@@ -25,15 +25,16 @@ final class FileSpec
     {
         $this->dict = new PdfDictionary();
         $this->dict->set('Type', new PdfName('Filespec'));
-        $this->dict->set('F',    new PdfString($filename));
-        $this->dict->set('UF',   new PdfString($filename));
+        $this->dict->set('F',    PdfString::text($filename));
+        $this->dict->set('UF',   PdfString::text($filename));
 
         if ($data !== null) {
             $efStream = new PdfStream();
             $efStream->setData($data);
             $efStream->getDictionary()->set('Type', new PdfName('EmbeddedFile'));
-            if ($mimeType !== null) {
-                $efStream->getDictionary()->set('Subtype', new PdfString($mimeType));
+            if ($mimeType !== null && $mimeType !== '') {
+                // The MIME type of an embedded file is a name (§7.11.4, Table 45).
+                $efStream->getDictionary()->set('Subtype', new PdfName($mimeType));
             }
             $params = new PdfDictionary();
             $params->set('Size', new PdfInteger(strlen($data)));
