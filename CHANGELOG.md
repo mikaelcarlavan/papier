@@ -78,10 +78,11 @@ readers understand.
   font can move or wrap differently where its width matters, and text strings
   made of ASCII are written in their shorter form.
 - `addFont()` is stricter: code that passed an unknown font name, or the path
-  of a file that is not a TrueType or OpenType font, now gets an exception
-  instead of a document that readers cannot display properly. To refer to a
-  font that is neither standard nor embedded, build a `Type1Font` and pass it
-  to `registerFont()`.
+  of a file that is not a TrueType or OpenType font, now gets an
+  `InvalidArgumentException`. It used to get a document, written with that
+  name or with that file embedded as it was. To refer to a font that is
+  neither standard nor embedded, build a `Type1Font` and pass it to
+  `registerFont()`.
 
 ## [3.1.0] - 2026-12-31
 

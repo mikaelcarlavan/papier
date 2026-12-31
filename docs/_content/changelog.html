@@ -31,7 +31,7 @@
 <h3 id="unreleased-notes">Notes</h3>
 <ul>
   <li>Output is not byte-identical to 3.1.0. Text in a bold or italic standard font can move or wrap differently where its width matters, and text strings made of ASCII are written in their shorter form.</li>
-  <li><code>addFont()</code> is stricter: code that passed an unknown font name, or the path of a file that is not a TrueType or OpenType font, now gets an exception instead of a document that readers cannot display properly. To refer to a font that is neither standard nor embedded, build a <code>Type1Font</code> and pass it to <code>registerFont()</code>.</li>
+  <li><code>addFont()</code> is stricter: code that passed an unknown font name, or the path of a file that is not a TrueType or OpenType font, now gets an <code>InvalidArgumentException</code>. It used to get a document, written with that name or with that file embedded as it was. To refer to a font that is neither standard nor embedded, build a <code>Type1Font</code> and pass it to <code>registerFont()</code>.</li>
 </ul>
 
 <h2 id="3-1-0">[3.1.0] &mdash; 2026-12-31</h2>
