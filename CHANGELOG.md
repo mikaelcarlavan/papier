@@ -2,6 +2,87 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+Fonts and text strings. The standard fonts are measured with their own
+metrics, a font is checked before it is embedded, and text a person reads —
+field names, attachment names, signer details — is written in an encoding
+readers understand.
+
+### Fixed
+
+- **Widths of the standard fonts** — text in a bold or italic standard font is
+  now measured with the widths of that font. The four Helvetica faces shared
+  one table and the four Times faces another, each holding the widths of the
+  regular face, and the Times table stopped at ASCII; Symbol and ZapfDingbats
+  were given 500 for every character. Regular Helvetica was affected too: the
+  apostrophe had the width of a curly quote, and the typographic quotes, the
+  dashes, `…`, `€` and `œ` (codes 128 to 159) that of a space. Text that is
+  right-aligned, centred, justified or wrapped was misplaced as a result: a
+  bold table header aligned to the right ended a few points past the numbers
+  below it. The tables now hold the advance widths of the fonts' Adobe Font
+  Metrics (AFM) files, for all 14 fonts.
+
+- **Files that are not fonts** — `addFont()`, `addUnicodeFont()`,
+  `TrueTypeFont` and `Type0Font` check that what they are given is a single
+  TrueType or OpenType font before they read or embed it. Any existing file
+  used to be embedded as a font program whatever it contained — a text file
+  included — and a truncated font was embedded as it was, after a stream of
+  PHP warnings. A TrueType collection (`.ttc`), a WOFF file or a Type 1 font
+  is refused with a message that names the format; a damaged font, with one
+  that says what is missing.
+
+- **Unknown font names** — `addFont()` throws an `InvalidArgumentException`
+  for a name that is neither one of the 14 standard fonts nor a file, and
+  suggests the closest standard name (`Helvetica-Blod` → `Helvetica-Bold`,
+  `Times` → `Times-Roman`). Such a name used to be written to the document
+  as it was, leaving each reader to substitute a font of its own. A standard
+  font name now always means the standard font: a file called `Helvetica` in
+  the working directory used to be embedded in its place.
+
+- **Text outside ASCII in forms, attachments and signatures** — these values
+  are now written as text strings: field names and mapping names, the choices
+  of combo boxes and list boxes, attachment names, page label prefixes, the
+  signer's name, reason, location and contact details, JavaScript actions,
+  and the annotation entries `/NM`, `/State`, `/StateModel`, `/OverlayText`,
+  `/RC` and the titles and names of screen, movie and media objects. They
+  were written as raw UTF-8, which readers show as `prÃ©nom` for `prénom`.
+
+- **MIME type of attachments** — the `/Subtype` of an embedded file is written
+  as a name, as the specification requires (`/text#2Fplain`). It was written
+  as a string, and qpdf, for one, then reports no MIME type for the file.
+
+### Changed
+
+- `PdfString::text()` writes text made only of printable ASCII as a plain
+  literal string — `(Invoice 42)` — and keeps UTF-16BE with a byte order mark
+  for everything else. Both are valid text strings and readers show the same
+  text; the ASCII form is shorter and readable in the file. A value that is
+  not valid UTF-8 is kept byte for byte, so a string that is already encoded
+  goes through unchanged.
+- A character that a standard font has no glyph for, such as a tab, is
+  measured as a space of that font. In the Times fonts it was measured as 500
+  units, twice the width of their space.
+- A font path that names a directory is reported as a missing font file.
+
+### Added
+
+- `TrueTypeParser::assertFont()` checks the contents of a font file and throws
+  an `InvalidArgumentException` that says why it is refused.
+- `StandardFonts::closestName()` returns the standard font name closest to a
+  given name, or `null`.
+
+### Notes
+
+- Output is not byte-identical to 3.1.0. Text in a bold or italic standard
+  font can move or wrap differently where its width matters, and text strings
+  made of ASCII are written in their shorter form.
+- `addFont()` is stricter: code that passed an unknown font name, or the path
+  of a file that is not a TrueType or OpenType font, now gets an exception
+  instead of a document that readers cannot display properly. To refer to a
+  font that is neither standard nor embedded, build a `Type1Font` and pass it
+  to `registerFont()`.
+
 ## [3.1.0] - 2026-12-31
 
 Correctness fixes in the writer. The objects a document is built from are no
