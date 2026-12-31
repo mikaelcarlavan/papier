@@ -40,6 +40,16 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
 
+      # Some tests hand the PDF they generate to qpdf, an independent reader,
+      # and skip themselves when it is missing. Without this step they would
+      # only ever run locally. The version is printed because qpdf's output
+      # can change between releases.
+      - name: Install qpdf
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends qpdf
+          qpdf --version
+
       - name: Run PHPUnit
         run: vendor/bin/phpunit --colors=always
 
