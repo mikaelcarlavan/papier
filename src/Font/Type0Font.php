@@ -47,21 +47,43 @@ final class Type0Font extends Font
      *
      * @param string $path    Path to a .ttf/.otf file.
      * @param bool   $subset  Strip unused glyph outlines from the embedded program.
+     *
+     * @throws \InvalidArgumentException  If the file does not exist or is not a
+     *                                    single TrueType or OpenType font
+     *                                    (see {@see TrueTypeParser::assertFont()}).
+     * @throws \RuntimeException          If the file cannot be read.
      */
     public static function fromTrueType(string $path, bool $subset = true): self
     {
-        if (!file_exists($path)) {
+        if (!is_file($path)) {
             throw new \InvalidArgumentException("Font file not found: $path");
         }
-        $data = file_get_contents($path);
+        $data = @file_get_contents($path);
         if ($data === false) {
             throw new \RuntimeException("Cannot read font file: $path");
         }
-        return self::fromData($data, $subset);
+        return self::build($data, $subset, "Font file \"$path\"");
     }
 
+    /**
+     * Build a composite font from the contents of a TrueType/OpenType file.
+     *
+     * @param string $data    Contents of a .ttf/.otf file.
+     * @param bool   $subset  Strip unused glyph outlines from the embedded program.
+     *
+     * @throws \InvalidArgumentException  If $data is not a single TrueType or
+     *                                    OpenType font
+     *                                    (see {@see TrueTypeParser::assertFont()}).
+     */
     public static function fromData(string $data, bool $subset = true): self
     {
+        return self::build($data, $subset, 'Font data');
+    }
+
+    private static function build(string $data, bool $subset, string $source): self
+    {
+        TrueTypeParser::assertFont($data, $source);
+
         $info    = TrueTypeParser::parse($data);
         $psName  = $info['postScriptName'] !== ''
             ? preg_replace('/[^\x21-\x7E]/', '-', $info['postScriptName'])

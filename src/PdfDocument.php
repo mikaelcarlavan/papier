@@ -8,7 +8,7 @@ use Papier\AcroForm\AcroForm;
 use Papier\Content\ContentStream;
 use Papier\Destination\XYZDestination;
 use Papier\Encryption\{EncryptionAlgorithm, StandardSecurityHandler};
-use Papier\Font\{Font, TrueTypeFont, Type1Font};
+use Papier\Font\{Font, StandardFonts, TrueTypeFont, Type1Font};
 use Papier\LogicalStructure\StructTreeRoot;
 use Papier\Metadata\{DocumentInfo, PdfAConformance, XmpMetadata};
 use Papier\Objects\{PdfArray, PdfDictionary, PdfInteger, PdfName, PdfString};
@@ -418,10 +418,18 @@ final class PdfDocument
      *   `Times-Roman`, `Times-Bold`, `Times-Italic`, `Times-BoldItalic`,
      *   `Courier`, `Courier-Bold`, `Courier-Oblique`, `Courier-BoldOblique`,
      *   `Symbol`, `ZapfDingbats`.
+     *   One of these names always means the standard font, even when a file of
+     *   that name exists in the working directory.
      *
      * TTF / OTF file path:
      *   The PostScript name is extracted automatically from the font binary.
      *   Glyph metrics and the full font program are embedded in the PDF.
+     *   The file has to be a single TrueType or OpenType font: a collection
+     *   (`.ttc`), a WOFF file or a file that is not a font is refused.
+     *
+     * Anything else is an error.  To refer to a font that is neither standard
+     * nor embedded, build a {@see Type1Font} with its widths and descriptor and
+     * pass it to {@see registerFont()}.
      *
      * The returned resource name is passed to `Text::write()->font($name, $size)`
      * and `setDefaultAppearance($name, $size)`.
@@ -433,21 +441,48 @@ final class PdfDocument
      *
      * @param string $baseFont      Standard font name or path to a TTF/OTF file.
      * @param string $resourceName  Override the auto-generated resource key (e.g. `F1`).
+     * @param bool   $subset        Embed only the glyphs of the WinAnsi code range
+     *                              (font files only).
      *
      * @return string  Resource name used in content streams (e.g. `F1`).
+     *
+     * @throws \InvalidArgumentException  If $baseFont is neither a standard font
+     *                                    name nor an existing file, or if the
+     *                                    file is not a single TrueType or
+     *                                    OpenType font.
+     * @throws \RuntimeException          If the file cannot be read.
      */
     public function addFont(string $baseFont, string $resourceName = '', bool $subset = false): string
     {
-        $ext = strtolower(pathinfo($baseFont, PATHINFO_EXTENSION));
-        if ($ext === 'ttf' || $ext === 'otf' || file_exists($baseFont)) {
+        if (StandardFonts::isStandard($baseFont)) {
+            $font = new Type1Font($baseFont);
+        } elseif (self::looksLikePath($baseFont)) {
             $font = TrueTypeFont::fromFile($baseFont);
             if ($subset) {
                 $font->setSubset(true);
             }
         } else {
-            $font = new Type1Font($baseFont);
+            $hint = StandardFonts::closestName($baseFont);
+            throw new \InvalidArgumentException(
+                "Unknown font \"$baseFont\"."
+                . ($hint !== null ? " Did you mean \"$hint\"?" : '')
+                . ' addFont() takes one of the 14 standard font names (' . implode(', ', array_keys(StandardFonts::FONTS)) . ')'
+                . ' or the path of a .ttf or .otf file.'
+            );
         }
         return $this->writer->registerFont($font, $resourceName);
+    }
+
+    /**
+     * Whether a font argument is meant as a file: it names an existing file, or
+     * it is written like a path (a directory separator or an extension), in
+     * which case a missing file is reported as such.
+     */
+    private static function looksLikePath(string $font): bool
+    {
+        return is_file($font)
+            || strpbrk($font, '/\\') !== false
+            || pathinfo($font, PATHINFO_EXTENSION) !== '';
     }
 
     /**

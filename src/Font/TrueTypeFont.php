@@ -72,26 +72,54 @@ final class TrueTypeFont extends Font
      *
      * Parses the 'hhea', 'OS/2', and 'hmtx' tables to extract metrics and
      * glyph widths automatically.
+     *
+     * @throws \InvalidArgumentException  If the file does not exist or is not a
+     *                                    single TrueType or OpenType font
+     *                                    (see {@see TrueTypeParser::assertFont()}).
+     * @throws \RuntimeException          If the file cannot be read.
      */
     public function loadFromFile(string $path): static
     {
-        if (!file_exists($path)) {
-            throw new \InvalidArgumentException("Font file not found: $path");
-        }
-        $this->fontData = file_get_contents($path);
-        if ($this->fontData === false) {
-            throw new \RuntimeException("Cannot read font file: $path");
-        }
+        return $this->load(self::readFontFile($path), "Font file \"$path\"");
+    }
+
+    /**
+     * Load from binary string (e.g., from a database or embedded resource).
+     *
+     * @throws \InvalidArgumentException  If $data is not a single TrueType or
+     *                                    OpenType font
+     *                                    (see {@see TrueTypeParser::assertFont()}).
+     */
+    public function loadFromData(string $data): static
+    {
+        return $this->load($data, 'Font data');
+    }
+
+    /** Check a font program, then keep it and read its metrics. */
+    private function load(string $data, string $source): static
+    {
+        TrueTypeParser::assertFont($data, $source);
+        $this->fontData = $data;
         $this->parseTrueTypeMetrics();
         return $this;
     }
 
-    /** Load from binary string (e.g., from a database or embedded resource). */
-    public function loadFromData(string $data): static
+    /**
+     * Read a font file from disk.
+     *
+     * @throws \InvalidArgumentException  If $path is not an existing file.
+     * @throws \RuntimeException          If the file cannot be read.
+     */
+    private static function readFontFile(string $path): string
     {
-        $this->fontData = $data;
-        $this->parseTrueTypeMetrics();
-        return $this;
+        if (!is_file($path)) {
+            throw new \InvalidArgumentException("Font file not found: $path");
+        }
+        $data = @file_get_contents($path);
+        if ($data === false) {
+            throw new \RuntimeException("Cannot read font file: $path");
+        }
+        return $data;
     }
 
     /**
@@ -103,17 +131,15 @@ final class TrueTypeFont extends Font
      *
      * @param string $path  Absolute or relative path to a `.ttf` or `.otf` file.
      *
-     * @throws \InvalidArgumentException  If the file cannot be read.
+     * @throws \InvalidArgumentException  If the file does not exist or is not a
+     *                                    single TrueType or OpenType font
+     *                                    (see {@see TrueTypeParser::assertFont()}).
+     * @throws \RuntimeException          If the file cannot be read.
      */
     public static function fromFile(string $path): self
     {
-        if (!file_exists($path)) {
-            throw new \InvalidArgumentException("Font file not found: $path");
-        }
-        $data = file_get_contents($path);
-        if ($data === false) {
-            throw new \RuntimeException("Cannot read font file: $path");
-        }
+        $data = self::readFontFile($path);
+        TrueTypeParser::assertFont($data, "Font file \"$path\"");
 
         $psName = self::extractPostScriptName($data)
             ?? pathinfo($path, PATHINFO_FILENAME);
