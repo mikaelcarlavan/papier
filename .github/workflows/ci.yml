@@ -40,15 +40,17 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
 
-      # Some tests hand the PDF they generate to qpdf, an independent reader,
-      # and skip themselves when it is missing. Without this step they would
-      # only ever run locally. The version is printed because qpdf's output
-      # can change between releases.
-      - name: Install qpdf
+      # Some tests hand the PDF they generate to an independent reader, qpdf or
+      # poppler's pdftotext, and skip themselves when it is missing. Without
+      # this step they would only ever run locally. The versions are printed
+      # because the output of both can change between releases.
+      - name: Install qpdf and poppler
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends qpdf
+          sudo apt-get install --yes --no-install-recommends qpdf poppler-utils
           qpdf --version
+          command -v pdftotext
+          pdftotext -v 2>&1 | head -n 1
 
       - name: Run PHPUnit
         run: vendor/bin/phpunit --colors=always
