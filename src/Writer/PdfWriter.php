@@ -44,6 +44,14 @@ final class PdfWriter
     private array   $offsets   = [];
     /** @var array<int, int>  spl_object_id(page dict) → object number */
     private array   $pageObjNumByDict = [];
+    /**
+     * Object number of every instance written as an indirect object in the
+     * current generation.  It is what lets a nested occurrence of such an
+     * instance be written as a reference to it (see {@see resolveObjects()}).
+     *
+     * @var \SplObjectStorage<PdfObject, int>
+     */
+    private \SplObjectStorage $objectNumbers;
 
     // Document components
     /** @var PdfPage[] */
@@ -80,7 +88,8 @@ final class PdfWriter
 
     public function __construct(string $version = '1.7')
     {
-        $this->version = $version;
+        $this->version       = $version;
+        $this->objectNumbers = new \SplObjectStorage();
     }
 
     /**
@@ -275,9 +284,15 @@ final class PdfWriter
             $outlinesObjNum = $this->buildOutlines();
         }
 
-        // 9. Optional content properties
+        // 9. Optional content properties.  A group is identified by its object:
+        //    each one is written once, and every place that names it (the /OCGs
+        //    list, the default configuration, page /Properties, membership
+        //    dictionaries) then refers to that object.
         $ocObjNum = null;
         if ($this->ocProperties !== null) {
+            foreach ($this->ocProperties->getOCGs() as $group) {
+                $this->allocateOnce($group->getDictionary());
+            }
             $ocObjNum = $this->allocateObject($this->ocProperties->toDictionary());
         }
 
@@ -297,15 +312,10 @@ final class PdfWriter
             $structObjNum,
         );
 
-        // 12. Encrypt object data (streams and strings) before serialization
-        if ($this->securityHandler !== null && $encryptObjNum !== null) {
-            foreach ($this->objects as $objNum => $obj) {
-                if ($objNum === $encryptObjNum) {
-                    continue; // never encrypt the Encrypt dictionary itself
-                }
-                $this->encryptObjectTree($obj, $objNum);
-            }
-        }
+        // 12. Resolve the object graph into what is written: indirect references
+        //     in place of nested indirect objects, and encrypted strings and
+        //     stream data when a security handler is set.
+        $this->resolveObjects($encryptObjNum);
 
         // 13. Serialize to bytes.  Object streams + a cross-reference stream
         // (PDF 1.5+) are used when requested and the document is not encrypted
@@ -493,14 +503,37 @@ final class PdfWriter
         $this->nextObjNum       = 1;
         $this->offsets          = [];
         $this->pageObjNumByDict = [];
+        $this->objectNumbers    = new \SplObjectStorage();
     }
 
     /** Reserve and return the next object number, registering the object. */
     private function allocateObject(PdfObject $obj): int
     {
         $num = $this->nextObjNum++;
-        $this->objects[$num] = $obj;
+        $this->defineObject($num, $obj);
         return $num;
+    }
+
+    /**
+     * Store $obj as indirect object $num (a number from allocateObject(), or
+     * one reserved beforehand with `$this->nextObjNum++`).
+     */
+    private function defineObject(int $num, PdfObject $obj): void
+    {
+        $this->objects[$num] = $obj;
+        // First number wins: an instance stored under two numbers is referred
+        // to by the first one.
+        if (!$this->objectNumbers->offsetExists($obj)) {
+            $this->objectNumbers->offsetSet($obj, $num);
+        }
+    }
+
+    /** Object number of $obj, allocating it the first time it is seen. */
+    private function allocateOnce(PdfObject $obj): int
+    {
+        return $this->objectNumbers->offsetExists($obj)
+            ? $this->objectNumbers->offsetGet($obj)
+            : $this->allocateObject($obj);
     }
 
     private function buildFontObjects(): array
@@ -619,10 +652,8 @@ final class PdfWriter
             $resources->addFont($name, new PdfIndirectReference($num));
         }
 
-        // PDF requires stream objects to be indirect — promote any inline streams
-        // that may have been added to resource sub-dictionaries (e.g. tiling patterns).
-        $this->promoteResourceStreams($resources);
-
+        // Streams held by the resource sub-dictionaries (images, patterns, form
+        // XObjects…) become indirect objects in resolveObjects().
         $resourcesDict   = $resources->toDictionary();
         $resourcesObjNum = $this->allocateObject($resourcesDict);
 
@@ -650,10 +681,7 @@ final class PdfWriter
                 ? $annot->getDictionary()
                 : $annot;
             // Streams nested in an annotation (Sound, Movie/Media, appearance,
-            // etc.) must be promoted to indirect objects (§7.3.8).
-            if ($annotDict instanceof PdfDictionary) {
-                $this->promoteNestedStreams($annotDict);
-            }
+            // etc.) become indirect objects in resolveObjects().
             $annotObjNum = $this->allocateObject($annotDict);
             $annotsArray->add(new PdfIndirectReference($annotObjNum));
         }
@@ -677,69 +705,134 @@ final class PdfWriter
         return $num;
     }
 
+    // ── Object graph resolution ───────────────────────────────────────────────
+
     /**
-     * Promote PdfStream objects stored in resource sub-dictionaries to indirect
-     * objects.  PDF §7.3.8 requires streams to be indirect objects; inlining them
-     * inside another dictionary causes parsing errors in conformant readers.
+     * Turn the object graph built above into what is actually written.
      *
-     * Also recursively promotes any stream values found inside promoted streams'
-     * own dictionaries (e.g. an image's /SMask entry pointing to another stream).
+     * The builders (and the caller's own code) nest objects freely: an image
+     * stream inside a resource dictionary, a page dictionary inside a
+     * destination array, an optional content group inside a property list.
+     * On the way out:
+     *
+     *  - a stream nested anywhere becomes an indirect object of its own
+     *    (streams are always indirect, §7.3.8), written once however many
+     *    times the same instance is nested;
+     *  - a dictionary that is itself written as an indirect object (a page,
+     *    an optional content group, a form field…) is replaced, wherever it is
+     *    nested, by a reference to that object;
+     *  - when the document is encrypted, strings and stream data are encrypted
+     *    with the key of the object they are written in (§7.6.2).
+     *
+     * None of this modifies the objects it reads: a container that has to
+     * change is copied.  The document model therefore stays as the caller
+     * built it, and can be generated again.
      */
-    private function promoteResourceStreams(PdfResources $resources): void
+    private function resolveObjects(?int $encryptObjNum): void
     {
-        foreach ([
-            [$resources->getPatterns(),  fn($n, $r) => $resources->addPattern($n, $r)],
-            [$resources->getXObjects(),  fn($n, $r) => $resources->addXObject($n, $r)],
-            [$resources->getShadings(),  fn($n, $r) => $resources->addShading($n, $r)],
-        ] as [$dict, $setter]) {
-            foreach ($dict->getEntries() as $name => $obj) {
-                if ($obj instanceof PdfStream) {
-                    // First promote any nested streams inside this stream's dict
-                    $this->promoteNestedStreams($obj->getDictionary());
-                    $num = $this->allocateObject($obj);
-                    $setter($name, new PdfIndirectReference($num));
-                } elseif ($obj instanceof PdfDictionary) {
-                    // Dict-valued resources (e.g. a shading pattern whose /Shading
-                    // is a mesh stream) may contain streams that must be indirect.
-                    $this->promoteNestedStreams($obj);
-                }
+        // The object list grows while it is walked: streams found on the way
+        // are appended and resolved in turn.
+        for ($num = 1; $num < $this->nextObjNum; $num++) {
+            if (!isset($this->objects[$num])) {
+                continue;
             }
+            // The Encrypt dictionary itself is never encrypted.
+            $encrypt = $this->securityHandler !== null && $num !== $encryptObjNum;
+            $this->objects[$num] = $this->resolveIndirectObject($this->objects[$num], $num, $encrypt);
         }
+    }
+
+    /** Resolve the contents of indirect object $num. */
+    private function resolveIndirectObject(PdfObject $obj, int $num, bool $encrypt): PdfObject
+    {
+        if ($obj instanceof PdfStream) {
+            $dict = $this->resolveDictionary($obj->getDictionary(), $num, $encrypt);
+            if (!$encrypt) {
+                if ($dict === $obj->getDictionary()) {
+                    return $obj;
+                }
+                return (new PdfStream($dict))->setData($obj->getData());
+            }
+            if ($dict === $obj->getDictionary()) {
+                // The copy needs a dictionary of its own: serialising it sets /Length.
+                $dict = $this->copyDictionary($dict->getEntries());
+            }
+            return (new PdfStream($dict))
+                ->setData($this->securityHandler->encryptData($obj->getData(), $num, 0));
+        }
+        if ($obj instanceof PdfDictionary) {
+            return $this->resolveDictionary($obj, $num, $encrypt);
+        }
+        return $this->resolveValue($obj, $num, $encrypt);
     }
 
     /**
-     * Replace any PdfStream values inside a dictionary with indirect references
-     * (streams must be indirect, §7.3.8).  Recurses into nested dictionaries and
-     * arrays (e.g. annotation /Sound, rendition media, appearance streams).
+     * Resolve a value nested inside indirect object $ownerNum.
+     * Returns $value itself when nothing in it had to change.
      */
-    private function promoteNestedStreams(PdfDictionary $dict): void
+    private function resolveValue(PdfObject $value, int $ownerNum, bool $encrypt): PdfObject
     {
-        foreach ($dict->getEntries() as $key => $value) {
-            if ($value instanceof PdfStream) {
-                $this->promoteNestedStreams($value->getDictionary());
-                $num = $this->allocateObject($value);
-                $dict->set($key, new PdfIndirectReference($num));
-            } elseif ($value instanceof PdfDictionary) {
-                $this->promoteNestedStreams($value);
-            } elseif ($value instanceof PdfArray) {
-                $this->promoteNestedStreamsInArray($value);
+        if ($value instanceof PdfDictionary) {
+            if ($this->objectNumbers->offsetExists($value)) {
+                return new PdfIndirectReference($this->objectNumbers->offsetGet($value));
             }
+            return $this->resolveDictionary($value, $ownerNum, $encrypt);
         }
+        if ($value instanceof PdfArray) {
+            return $this->resolveArray($value, $ownerNum, $encrypt);
+        }
+        if ($value instanceof PdfStream) {
+            return new PdfIndirectReference($this->allocateOnce($value));
+        }
+        if ($encrypt && $value instanceof PdfString) {
+            return PdfString::hex($this->securityHandler->encryptData($value->getValue(), $ownerNum, 0));
+        }
+        return $value;
     }
 
-    private function promoteNestedStreamsInArray(PdfArray $arr): void
+    private function resolveDictionary(PdfDictionary $dict, int $ownerNum, bool $encrypt): PdfDictionary
     {
-        foreach ($arr->getItems() as $i => $value) {
-            if ($value instanceof PdfStream) {
-                $this->promoteNestedStreams($value->getDictionary());
-                $num = $this->allocateObject($value);
-                $arr->set($i, new PdfIndirectReference($num));
-            } elseif ($value instanceof PdfDictionary) {
-                $this->promoteNestedStreams($value);
-            } elseif ($value instanceof PdfArray) {
-                $this->promoteNestedStreamsInArray($value);
+        $entries = $dict->getEntries();
+        $changed = false;
+        foreach ($entries as $key => $value) {
+            $resolved = $this->resolveValue($value, $ownerNum, $encrypt);
+            if ($resolved !== $value) {
+                $entries[$key] = $resolved;
+                $changed       = true;
             }
         }
+        return $changed ? $this->copyDictionary($entries) : $dict;
+    }
+
+    private function resolveArray(PdfArray $array, int $ownerNum, bool $encrypt): PdfArray
+    {
+        $items   = $array->getItems();
+        $changed = false;
+        foreach ($items as $index => $value) {
+            $resolved = $this->resolveValue($value, $ownerNum, $encrypt);
+            if ($resolved !== $value) {
+                $items[$index] = $resolved;
+                $changed       = true;
+            }
+        }
+        if (!$changed) {
+            return $array;
+        }
+        $copy = new PdfArray();
+        foreach ($items as $item) {
+            $copy->add($item);
+        }
+        return $copy;
+    }
+
+    /** @param array<array-key, PdfObject> $entries */
+    private function copyDictionary(array $entries): PdfDictionary
+    {
+        $copy = new PdfDictionary();
+        foreach ($entries as $key => $value) {
+            $copy->set((string) $key, $value);
+        }
+        return $copy;
     }
 
     private function buildCatalog(
@@ -887,7 +980,7 @@ final class PdfWriter
     private function buildOutlines(): int
     {
         $items = $this->outline->getRootItems();
-        $rootObjNum = $this->nextObjNum;
+        $rootObjNum = $this->nextObjNum++;   // reserve so top-level items can set /Parent
         $rootDict   = new PdfDictionary();
         $rootDict->set('Type', new PdfName('Outlines'));
 
@@ -899,7 +992,8 @@ final class PdfWriter
             $rootDict->set('Count', new PdfInteger($count));
         }
 
-        return $this->allocateObject($rootDict);
+        $this->defineObject($rootObjNum, $rootDict);
+        return $rootObjNum;
     }
 
     /** @param PdfOutlineItem[] $items */
@@ -956,7 +1050,7 @@ final class PdfWriter
 
         // Register objects
         foreach ($objNums as $i => $num) {
-            $this->objects[$num] = $dicts[$i];
+            $this->defineObject($num, $dicts[$i]);
         }
 
         return [$objNums[0], end($objNums), count($items)];
@@ -1049,7 +1143,7 @@ final class PdfWriter
             $rootDict->set('ParentTreeNextKey', new PdfInteger($nextKey));
         }
 
-        $this->objects[$rootObjNum] = $rootDict;
+        $this->defineObject($rootObjNum, $rootDict);
         return $rootObjNum;
     }
 
@@ -1098,7 +1192,7 @@ final class PdfWriter
             $dict->set('K', $kArr);
         }
 
-        $this->objects[$objNum] = $dict;
+        $this->defineObject($objNum, $dict);
         return $objNum;
     }
 
@@ -1215,42 +1309,5 @@ final class PdfWriter
     {
         $page->getResources()->addExtGState($name, $gs->getDictionary());
         return $this;
-    }
-
-    /**
-     * Recursively encrypt strings and stream data within an object tree.
-     *
-     * Per-object key diversification uses $objNum (gen 0).
-     * Only PdfString and PdfStream leaf values are encrypted; indirect
-     * references, names, integers, and booleans are not.
-     */
-    private function encryptObjectTree(PdfObject $obj, int $objNum): void
-    {
-        if ($obj instanceof PdfStream) {
-            $encrypted = $this->securityHandler->encryptData($obj->getData(), $objNum, 0);
-            // Replace raw data without clearing the stream's /Filter chain
-            $obj->setData($encrypted);
-            // Recursively encrypt string values inside the stream dictionary
-            $this->encryptObjectTree($obj->getDictionary(), $objNum);
-        } elseif ($obj instanceof PdfDictionary) {
-            foreach ($obj->getEntries() as $key => $value) {
-                if ($value instanceof PdfString) {
-                    $encrypted = $this->securityHandler->encryptData($value->getValue(), $objNum, 0);
-                    $obj->set($key, PdfString::hex($encrypted));
-                } elseif ($value instanceof PdfArray || $value instanceof PdfDictionary) {
-                    $this->encryptObjectTree($value, $objNum);
-                }
-                // PdfStream nested here would be an indirect ref in practice, skip
-            }
-        } elseif ($obj instanceof PdfArray) {
-            foreach ($obj->getItems() as $index => $value) {
-                if ($value instanceof PdfString) {
-                    $encrypted = $this->securityHandler->encryptData($value->getValue(), $objNum, 0);
-                    $obj->set($index, PdfString::hex($encrypted));
-                } elseif ($value instanceof PdfArray || $value instanceof PdfDictionary) {
-                    $this->encryptObjectTree($value, $objNum);
-                }
-            }
-        }
     }
 }

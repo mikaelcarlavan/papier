@@ -15,6 +15,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../vendor/autoload.php';
 
 use Papier\PdfDocument;
+use Papier\Destination\XYZDestination;
 use Papier\Elements\{Color, Rectangle, Text};
 use Papier\Encryption\{EncryptionAlgorithm, StandardSecurityHandler};
 use Papier\Structure\{PdfOutline, PdfOutlineItem};
@@ -62,14 +63,18 @@ foreach ($chapters as $title => $body) {
         );
     }
 
-    // Create bookmark
+    // Create bookmark: a destination names the page it leads to and the point
+    // to bring to the top-left corner of the window.
     $item = new PdfOutlineItem($title);
+    $item->setDestination(XYZDestination::create($page->getDictionary(), 0, 841.89));
     if (str_starts_with($title, 'Chapter')) {
         $item->setBold(true);
         $item->setColor(0.2, 0.3, 0.6);
 
         for ($s = 1; $s <= 3; $s++) {
             $sub = new PdfOutlineItem("Section {$pageNum}.{$s}");
+            // Just above the matching "Section n.s" line drawn above.
+            $sub->setDestination(XYZDestination::create($page->getDictionary(), 0, 750 - $s * 20 + 16));
             $item->addChild($sub);
         }
     }
