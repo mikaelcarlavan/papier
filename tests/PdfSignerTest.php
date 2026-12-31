@@ -67,20 +67,69 @@ final class PdfSignerTest extends TestCase
     {
         $signed = (new PdfSigner($this->certPem, $this->keyPem))->sign($this->unsigned());
 
-        preg_match('/\/ByteRange \[(\d+) (\d+) (\d+) (\d+)\]/', $signed, $br);
-        [, $a, $b, $c, $d] = array_map('intval', $br);
-        $signedData = substr($signed, $a, $b) . substr($signed, $c, $d);
-
-        $cpos = strpos($signed, '/Contents <') + strlen('/Contents <');
-        $end  = strpos($signed, '>', $cpos);
-        $hex  = substr($signed, $cpos, $end - $cpos);
-        $der  = hex2bin(rtrim($hex, '0') . (strlen(rtrim($hex, '0')) % 2 ? '0' : ''));
+        $der = $this->signatureContents($signed);
 
         // DER: SEQUENCE containing the PKCS#7 signedData OID 1.2.840.113549.1.7.2.
         $this->assertSame(0x30, ord($der[0]));
         $this->assertStringContainsString(hex2bin('06092a864886f70d010702'), $der);
 
-        // Cryptographic verification via the OpenSSL CLI, when available.
+        $this->assertOpensslVerifies($signed);
+    }
+
+    /**
+     * The DER signature held by /Contents, without the zeros that fill the
+     * rest of the reserved space.
+     *
+     * Its length is read from its own header.  Stripping the trailing zeros
+     * instead also strips the end of a signature whose last byte is 00, which
+     * happens about once in 256 signatures.
+     */
+    private function signatureContents(string $signed): string
+    {
+        $start = strpos($signed, '/Contents <');
+        $this->assertNotFalse($start);
+        $start += strlen('/Contents <');
+        $end = strpos($signed, '>', $start);
+        $this->assertNotFalse($end);
+
+        $reserved = hex2bin(substr($signed, $start, $end - $start));
+        $this->assertNotFalse($reserved, '/Contents is not a hexadecimal string');
+        $this->assertGreaterThan(4, strlen($reserved));
+
+        // SEQUENCE, then its length: one byte below 0x80, or 0x80 + n followed by n bytes.
+        $this->assertSame(0x30, ord($reserved[0]));
+        $length = ord($reserved[1]);
+        $header = 2;
+        if ($length >= 0x80) {
+            $bytes = $length & 0x7F;
+            $this->assertGreaterThan(0, $bytes, 'a DER length is never indefinite');
+            $this->assertLessThanOrEqual(4, $bytes);
+            $length = 0;
+            for ($i = 0; $i < $bytes; $i++) {
+                $length = ($length << 8) | ord($reserved[2 + $i]);
+            }
+            $header += $bytes;
+        }
+
+        $der = substr($reserved, 0, $header + $length);
+        $this->assertSame($header + $length, strlen($der), 'the signature is longer than the space reserved for it');
+        $this->assertSame('', trim(substr($reserved, $header + $length), "\x00"), 'only zeros may follow the signature');
+
+        return $der;
+    }
+
+    /**
+     * Cryptographic verification by the OpenSSL command line, when there is
+     * one: the signature of /Contents has to be the one of the bytes that
+     * /ByteRange designates.
+     */
+    private function assertOpensslVerifies(string $signed): void
+    {
+        $this->assertSame(1, preg_match('/\/ByteRange \[(\d+) (\d+) (\d+) (\d+)\]/', $signed, $br));
+        [, $a, $b, $c, $d] = array_map('intval', $br);
+        $signedData = substr($signed, $a, $b) . substr($signed, $c, $d);
+        $der        = $this->signatureContents($signed);
+
         if (!function_exists('exec')) {
             return;
         }
