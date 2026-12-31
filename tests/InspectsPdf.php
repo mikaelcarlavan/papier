@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Papier\Tests;
 
-use Papier\Objects\{PdfArray, PdfDictionary, PdfIndirectReference, PdfObject, PdfStream};
+use Papier\Objects\{PdfArray, PdfDictionary, PdfIndirectReference, PdfObject, PdfStream, PdfString};
 use Papier\Parser\PdfParser;
 
 /**
@@ -13,6 +13,85 @@ use Papier\Parser\PdfParser;
  */
 trait InspectsPdf
 {
+    /**
+     * The text of a text string (§7.9.2.2) as UTF-8, in either of the forms the
+     * library writes: UTF-16BE with a byte order mark, or plain ASCII.
+     *
+     * Anything else fails: UTF-8 bytes written as they are, in particular,
+     * which a reader would decode as PDFDocEncoding.
+     */
+    private function textOf(?PdfObject $string): string
+    {
+        $this->assertInstanceOf(PdfString::class, $string);
+        $value = $string->getValue();
+
+        if (str_starts_with($value, "\xFE\xFF")) {
+            return (string) mb_convert_encoding(substr($value, 2), 'UTF-8', 'UTF-16BE');
+        }
+        $this->assertMatchesRegularExpression(
+            '/^[\x09\x0A\x0D\x20-\x7E]*$/D',
+            $value,
+            'a text string without a byte order mark has to be plain ASCII, got ' . bin2hex($value),
+        );
+        return $value;
+    }
+
+    /** Path of an external program; the test is skipped when it is not installed. */
+    private function requireProgram(string $name): string
+    {
+        $path = trim((string) shell_exec('command -v ' . escapeshellarg($name) . ' 2>/dev/null'));
+        if ($path === '') {
+            $this->markTestSkipped("$name not available.");
+        }
+        return $path;
+    }
+
+    /**
+     * Every dictionary of $pdf that has the entry $key, as qpdf reads the
+     * file (`qpdf --json`): an independent reader, which decodes text strings
+     * the way a viewer does and shows them as `u:` followed by the text.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function qpdfDictionariesWith(string $pdf, string $key): array
+    {
+        $qpdf = $this->requireProgram('qpdf');
+
+        [$exitCode, $json, $errors] = $this->withPdfFile(
+            $pdf,
+            static function (string $file) use ($qpdf): array {
+                $errorFile = $file . '.err';
+                exec(
+                    escapeshellarg($qpdf) . ' --json --json-key=qpdf ' . escapeshellarg($file)
+                        . ' 2> ' . escapeshellarg($errorFile),
+                    $output,
+                    $exitCode,
+                );
+                return [$exitCode, implode("\n", $output), (string) @file_get_contents($errorFile)];
+            },
+        );
+        $this->assertSame(0, $exitCode, "qpdf --json reported problems:\n" . $errors);
+
+        $data = json_decode($json, true);
+        $this->assertIsArray($data, 'qpdf --json did not print JSON');
+
+        $found = [];
+        $walk  = static function (mixed $node) use (&$walk, &$found, $key): void {
+            if (!is_array($node)) {
+                return;
+            }
+            if (array_key_exists($key, $node)) {
+                $found[] = $node;
+            }
+            foreach ($node as $child) {
+                $walk($child);
+            }
+        };
+        $walk($data);
+
+        return $found;
+    }
+
     private function parsePdf(string $pdf, ?string $password = null): PdfParser
     {
         $parser = new PdfParser($pdf);

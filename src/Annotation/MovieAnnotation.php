@@ -50,7 +50,7 @@ final class MovieAnnotation extends Annotation
      */
     public function setTitle(string $title): static
     {
-        $this->dict->set('T', new PdfString($title));
+        $this->dict->set('T', PdfString::text($title));
         return $this;
     }
 

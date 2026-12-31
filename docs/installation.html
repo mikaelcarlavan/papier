@@ -189,7 +189,7 @@ vendor/bin/phpstan analyse</code></pre></div>
 
 <h3 id="fonts-not-found">Embedded font file not found</h3>
 
-<p><code>addFont()</code> accepts either one of the 14 standard font names or a filesystem path to a <code>.ttf</code> or <code>.otf</code> file. A path that does not resolve throws rather than silently falling back, so check it with an absolute path built from <code>__DIR__</code> when a relative path fails.</p>
+<p><code>addFont()</code> accepts either one of the 14 standard font names or a filesystem path to a <code>.ttf</code> or <code>.otf</code> file. A path that does not resolve throws rather than silently falling back, so check it with an absolute path built from <code>__DIR__</code> when a relative path fails. Anything else is refused as well: a misspelled standard name throws with the closest name as a suggestion, and a file that is not a single TrueType or OpenType font — a <code>.ttc</code> collection or a WOFF file, for instance — throws with a message that names the problem.</p>
 
 <h3 id="openssl-signature-errors">OpenSSL signature errors</h3>
 

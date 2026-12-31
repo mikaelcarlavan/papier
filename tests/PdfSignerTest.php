@@ -7,11 +7,14 @@ namespace Papier\Tests;
 use PHPUnit\Framework\TestCase;
 use Papier\PdfDocument;
 use Papier\Elements\Text;
+use Papier\Objects\PdfName;
 use Papier\Parser\PdfParser;
 use Papier\Signature\PdfSigner;
 
 final class PdfSignerTest extends TestCase
 {
+    use InspectsPdf;
+
     private string $certPem = '';
     private string $keyPem  = '';
 
@@ -67,20 +70,109 @@ final class PdfSignerTest extends TestCase
     {
         $signed = (new PdfSigner($this->certPem, $this->keyPem))->sign($this->unsigned());
 
-        preg_match('/\/ByteRange \[(\d+) (\d+) (\d+) (\d+)\]/', $signed, $br);
-        [, $a, $b, $c, $d] = array_map('intval', $br);
-        $signedData = substr($signed, $a, $b) . substr($signed, $c, $d);
-
-        $cpos = strpos($signed, '/Contents <') + strlen('/Contents <');
-        $end  = strpos($signed, '>', $cpos);
-        $hex  = substr($signed, $cpos, $end - $cpos);
-        $der  = hex2bin(rtrim($hex, '0') . (strlen(rtrim($hex, '0')) % 2 ? '0' : ''));
+        $der = $this->signatureContents($signed);
 
         // DER: SEQUENCE containing the PKCS#7 signedData OID 1.2.840.113549.1.7.2.
         $this->assertSame(0x30, ord($der[0]));
         $this->assertStringContainsString(hex2bin('06092a864886f70d010702'), $der);
 
-        // Cryptographic verification via the OpenSSL CLI, when available.
+        $this->assertOpensslVerifies($signed);
+    }
+
+    /**
+     * The signer's name, the reason, the place and the contact details are
+     * text strings: accented text has to reach a reader as it was given, and
+     * the signature still has to cover it.
+     */
+    public function testSignerInformationIsWrittenAsTextStrings(): void
+    {
+        $signed = (new PdfSigner($this->certPem, $this->keyPem))
+            ->setName('Zoé Müller')
+            ->setReason('Approuvé')
+            ->setLocation('Besançon')
+            ->setContactInfo('zoé@example.com')
+            ->sign($this->unsigned());
+
+        $parser = $this->parsePdf($signed);
+        $entry  = fn (string $key) => $this->dig($parser, $parser->getCatalog(), 'AcroForm', 'Fields', 0, 'V', $key);
+
+        $type = $entry('Type');
+        $this->assertInstanceOf(PdfName::class, $type);
+        $this->assertSame('Sig', $type->getValue());
+        $this->assertSame('Zoé Müller', $this->textOf($entry('Name')));
+        $this->assertSame('Approuvé', $this->textOf($entry('Reason')));
+        $this->assertSame('Besançon', $this->textOf($entry('Location')));
+        $this->assertSame('zoé@example.com', $this->textOf($entry('ContactInfo')));
+
+        $this->assertOpensslVerifies($signed);
+    }
+
+    /** Text made of ASCII is written as it always was. */
+    public function testAsciiSignerInformationStaysALiteralString(): void
+    {
+        $signed = (new PdfSigner($this->certPem, $this->keyPem))
+            ->setName('Papier Test')->setReason('Approved (final)')->setLocation('Paris')
+            ->sign($this->unsigned());
+
+        $this->assertStringContainsString('/Name (Papier Test)', $signed);
+        $this->assertStringContainsString('/Reason (Approved \(final\))', $signed);
+        $this->assertStringContainsString('/Location (Paris)', $signed);
+    }
+
+    /**
+     * The DER signature held by /Contents, without the zeros that fill the
+     * rest of the reserved space.
+     *
+     * Its length is read from its own header.  Stripping the trailing zeros
+     * instead also strips the end of a signature whose last byte is 00, which
+     * happens about once in 256 signatures.
+     */
+    private function signatureContents(string $signed): string
+    {
+        $start = strpos($signed, '/Contents <');
+        $this->assertNotFalse($start);
+        $start += strlen('/Contents <');
+        $end = strpos($signed, '>', $start);
+        $this->assertNotFalse($end);
+
+        $reserved = hex2bin(substr($signed, $start, $end - $start));
+        $this->assertNotFalse($reserved, '/Contents is not a hexadecimal string');
+        $this->assertGreaterThan(4, strlen($reserved));
+
+        // SEQUENCE, then its length: one byte below 0x80, or 0x80 + n followed by n bytes.
+        $this->assertSame(0x30, ord($reserved[0]));
+        $length = ord($reserved[1]);
+        $header = 2;
+        if ($length >= 0x80) {
+            $bytes = $length & 0x7F;
+            $this->assertGreaterThan(0, $bytes, 'a DER length is never indefinite');
+            $this->assertLessThanOrEqual(4, $bytes);
+            $length = 0;
+            for ($i = 0; $i < $bytes; $i++) {
+                $length = ($length << 8) | ord($reserved[2 + $i]);
+            }
+            $header += $bytes;
+        }
+
+        $der = substr($reserved, 0, $header + $length);
+        $this->assertSame($header + $length, strlen($der), 'the signature is longer than the space reserved for it');
+        $this->assertSame('', trim(substr($reserved, $header + $length), "\x00"), 'only zeros may follow the signature');
+
+        return $der;
+    }
+
+    /**
+     * Cryptographic verification by the OpenSSL command line, when there is
+     * one: the signature of /Contents has to be the one of the bytes that
+     * /ByteRange designates.
+     */
+    private function assertOpensslVerifies(string $signed): void
+    {
+        $this->assertSame(1, preg_match('/\/ByteRange \[(\d+) (\d+) (\d+) (\d+)\]/', $signed, $br));
+        [, $a, $b, $c, $d] = array_map('intval', $br);
+        $signedData = substr($signed, $a, $b) . substr($signed, $c, $d);
+        $der        = $this->signatureContents($signed);
+
         if (!function_exists('exec')) {
             return;
         }

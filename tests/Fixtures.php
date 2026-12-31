@@ -5,11 +5,60 @@ declare(strict_types=1);
 namespace Papier\Tests;
 
 /**
- * Tiny image fixtures built in memory, so the tests depend neither on GD nor
- * on binary files in the repository.
+ * Tiny image and font fixtures built in memory, so the tests depend neither on
+ * GD nor on binary files in the repository.
  */
 final class Fixtures
 {
+    public const TRUETYPE = "\x00\x01\x00\x00";
+    public const OPENTYPE_CFF = 'OTTO';
+
+    /**
+     * A font file (sfnt container) holding the given tables.
+     *
+     * @param string                $signature  {@see self::TRUETYPE} or {@see self::OPENTYPE_CFF}.
+     * @param array<string, string> $tables     Table tag => table contents.
+     */
+    public static function sfnt(string $signature, array $tables): string
+    {
+        $count     = count($tables);
+        $directory = '';
+        $body      = '';
+        foreach ($tables as $tag => $data) {
+            $directory .= str_pad((string) $tag, 4) . pack('NNN', 0, 12 + 16 * $count + strlen($body), strlen($data));
+            $body      .= str_pad($data, intdiv(strlen($data) + 3, 4) * 4, "\x00");
+        }
+        return $signature . pack('nnnn', $count, 0, 0, 0) . $directory . $body;
+    }
+
+    /**
+     * The tables of the smallest font the library accepts: one glyph of width
+     * 500, an empty character map and no real outline data.
+     *
+     * @param string $signature  Decides the outline tables: `glyf` and `loca`
+     *                           for TrueType, `CFF ` for OpenType CFF.
+     *
+     * @return array<string, string>
+     */
+    public static function fontTables(string $signature = self::TRUETYPE): array
+    {
+        $head = str_repeat("\x00", 54);
+        $head = substr_replace($head, pack('N', 0x5F0F3CF5), 12, 4); // magicNumber
+        $head = substr_replace($head, pack('n', 1000), 18, 2);       // unitsPerEm
+        $hhea = substr_replace(str_repeat("\x00", 36), pack('n', 1), 34, 2); // numberOfHMetrics
+
+        $tables = [
+            'head' => $head,
+            'hhea' => $hhea,
+            'maxp' => pack('Nn', 0x00010000, 1), // version, numGlyphs
+            'hmtx' => pack('nn', 500, 0),        // advance width, left side bearing
+            'cmap' => pack('nn', 0, 0),          // version, number of subtables
+        ];
+        return $tables + ($signature === self::OPENTYPE_CFF
+            ? ['CFF ' => "\x01\x00\x04\x01"]
+            : ['glyf' => "\x00\x00", 'loca' => "\x00\x00\x00\x00"]);
+    }
+
     /**
      * An 8-bit RGBA PNG (colour type 6, non-interlaced) whose pixels are given
      * by {@see self::rgbSamples()} and {@see self::alphaSamples()}.

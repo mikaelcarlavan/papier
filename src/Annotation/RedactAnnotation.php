@@ -44,7 +44,7 @@ final class RedactAnnotation extends Annotation
      */
     public function setOverlayText(string $text): static
     {
-        $this->dict->set('OverlayText', new PdfString($text));
+        $this->dict->set('OverlayText', PdfString::text($text));
         return $this;
     }
 

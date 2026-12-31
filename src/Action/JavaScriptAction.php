@@ -25,7 +25,7 @@ final class JavaScriptAction extends Action
     public function __construct(string $script)
     {
         parent::__construct();
-        $this->dict->set('JS', new PdfString($script));
+        $this->dict->set('JS', PdfString::text($script));
     }
 
     public function getSubtype(): string { return 'JavaScript'; }

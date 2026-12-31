@@ -13,6 +13,97 @@ namespace Papier\Font;
  */
 final class TrueTypeParser
 {
+    /** Tables every font needs, whatever format its glyph outlines are in. */
+    private const REQUIRED_TABLES = ['head', 'hhea', 'maxp', 'hmtx', 'cmap'];
+
+    /** Value of the `magicNumber` field of every `head` table. */
+    private const HEAD_MAGIC = 0x5F0F3CF5;
+
+    /**
+     * Check that $data is one TrueType or OpenType font, complete enough to be
+     * measured and embedded.
+     *
+     * Every loader calls this before it reads or embeds anything, so that a file
+     * which is not a font — whatever its name or extension — is refused rather
+     * than copied into the document.
+     *
+     * The check covers the container: the signature, the table directory, the
+     * presence of the tables a font cannot do without and the fields this
+     * library reads from them.  It does not verify the glyph programs.
+     *
+     * @param string $data    Contents of the font file.
+     * @param string $source  What $data is, to start the message with
+     *                        (e.g. `Font file "fonts/Lato.ttf"`).
+     *
+     * @throws \InvalidArgumentException  If $data is a font collection, a WOFF or
+     *                                    Type 1 file, a truncated or damaged font,
+     *                                    or not a font at all.
+     */
+    public static function assertFont(string $data, string $source = 'Font data'): void
+    {
+        $size = strlen($data);
+        $tag  = substr($data, 0, 4);
+
+        if ($tag === 'ttcf') {
+            self::reject("$source is a TrueType collection (.ttc), which holds several fonts. "
+                . 'Only single-font .ttf and .otf files are supported: extract the font you need first.');
+        }
+        if ($tag === 'wOFF' || $tag === 'wOF2') {
+            self::reject("$source is a WOFF web font. Convert it to a .ttf or .otf file first.");
+        }
+        if (preg_match('/^(?:\x80\x01.{4})?%!(?:PS-AdobeFont|FontType1)/s', $data) === 1) {
+            self::reject("$source is a PostScript Type 1 font, not a TrueType or OpenType font.");
+        }
+        if (!in_array($tag, ["\x00\x01\x00\x00", 'true', 'OTTO'], true)) {
+            self::reject("$source is not a TrueType or OpenType font.");
+        }
+
+        $unusable = "$source is not a usable TrueType or OpenType font: ";
+
+        $numTables = self::u16($data, 4);
+        if ($numTables === 0 || 12 + 16 * $numTables > $size) {
+            self::reject($unusable . 'its table directory is truncated.');
+        }
+        $tables = self::directory($data);
+        foreach ($tables as $name => $table) {
+            if ($table['length'] > 0 && $table['offset'] + $table['length'] > $size) {
+                $shown = preg_replace('/[^\x20-\x7E]/', '?', (string) $name);
+                self::reject($unusable . "its '$shown' table lies outside the file, which is probably truncated.");
+            }
+        }
+        foreach (self::REQUIRED_TABLES as $name) {
+            if (!isset($tables[$name])) {
+                self::reject($unusable . "it has no '$name' table.");
+            }
+        }
+        if (!isset($tables['glyf'], $tables['loca']) && !isset($tables['CFF ']) && !isset($tables['CFF2'])) {
+            self::reject($unusable . "it has no glyph outlines (neither 'glyf' and 'loca' tables nor a 'CFF ' table).");
+        }
+
+        $head = $tables['head'];
+        if ($head['length'] < 54 || self::u32($data, $head['offset'] + 12) !== self::HEAD_MAGIC) {
+            self::reject($unusable . "its 'head' table is damaged.");
+        }
+        if (self::u16($data, $head['offset'] + 18) === 0) {
+            self::reject($unusable . 'it declares 0 units per em.');
+        }
+        if ($tables['maxp']['length'] < 6 || self::u16($data, $tables['maxp']['offset'] + 4) === 0) {
+            self::reject($unusable . 'it declares no glyphs.');
+        }
+        $numHMetrics = $tables['hhea']['length'] < 36 ? 0 : self::u16($data, $tables['hhea']['offset'] + 34);
+        if ($numHMetrics === 0 || $tables['hmtx']['length'] < 4 * $numHMetrics) {
+            self::reject($unusable . 'its horizontal metrics are missing or truncated.');
+        }
+        if ($tables['cmap']['length'] < 4) {
+            self::reject($unusable . "its 'cmap' table is damaged.");
+        }
+    }
+
+    private static function reject(string $message): never
+    {
+        throw new \InvalidArgumentException($message);
+    }
+
     /**
      * @return array{
      *   unitsPerEm:int, ascent:int, descent:int, capHeight:int, italicAngle:int,

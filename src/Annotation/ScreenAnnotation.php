@@ -36,7 +36,7 @@ final class ScreenAnnotation extends Annotation
      */
     public function setTitle(string $t): static
     {
-        $this->dict->set('T', new PdfString($t));
+        $this->dict->set('T', PdfString::text($t));
         return $this;
     }
 

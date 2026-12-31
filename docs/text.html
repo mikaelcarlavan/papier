@@ -90,7 +90,7 @@
 </tbody>
 </table>
 
-<p>The names are case-sensitive and must be spelled exactly as above. Papier ships the AFM metrics for all fourteen, so line-breaking and table column measurement are accurate rather than estimated.</p>
+<p>The names are case-sensitive and must be spelled exactly as above: any other name throws an <code>InvalidArgumentException</code>, which suggests the closest standard name when there is one. Papier ships the AFM metrics for all fourteen, each face with its own widths, so line-breaking and table column measurement are accurate rather than estimated.</p>
 
 <div class="warn">
 <p>Standard fonts are not embedded, which means the reader substitutes its own copy. That is fine for screen viewing but is forbidden by PDF/A. Archival documents must embed every font — see <a href="#embedded-fonts">embedded fonts</a> below.</p>
@@ -190,6 +190,8 @@
 <span class="t-var">$page</span><span class="t-kw">-&gt;</span><span class="t-fn">add</span><span class="t-op">(</span>
     <span class="t-type">Text</span><span class="t-kw">::</span><span class="t-fn">write</span><span class="t-op">(</span><span class="t-string">&#039;Lato at 18 pt&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">at</span><span class="t-op">(</span><span class="t-number">72</span><span class="t-op">,</span> <span class="t-number">680</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">font</span><span class="t-op">(</span><span class="t-var">$lato</span><span class="t-op">,</span> <span class="t-number">18</span><span class="t-op">)</span><span class="t-op">,</span>
 <span class="t-op">)</span><span class="t-op">;</span></code></pre></div>
+
+<p>The file has to be a single TrueType or OpenType font. Papier checks its contents, not its extension, before it embeds anything: a TrueType collection (<code>.ttc</code>), a WOFF web font, a PostScript Type 1 font, a truncated download or a file that is not a font at all throws an <code>InvalidArgumentException</code> that says what is wrong. <code>addUnicodeFont()</code> applies the same check.</p>
 
 <p>Embedding guarantees the document renders identically everywhere, and is mandatory for PDF/A. The cost is file size: a full Latin TrueType face adds a few hundred kilobytes, which is where subsetting comes in.</p>
 

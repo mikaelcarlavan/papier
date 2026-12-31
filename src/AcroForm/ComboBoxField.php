@@ -81,11 +81,11 @@ final class ComboBoxField extends FormField
         $opt = new PdfArray();
         foreach ($this->options as $value => $label) {
             if ($value === $label) {
-                $opt->add(new PdfString((string)$value));
+                $opt->add(PdfString::text((string)$value));
             } else {
                 $pair = new PdfArray();
-                $pair->add(new PdfString((string)$value));
-                $pair->add(new PdfString($label));
+                $pair->add(PdfString::text((string)$value));
+                $pair->add(PdfString::text($label));
                 $opt->add($pair);
             }
         }

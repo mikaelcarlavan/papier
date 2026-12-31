@@ -924,21 +924,24 @@ final class PdfWriter
 
                 $efStreamDict = $efStream->getDictionary();
                 $efStreamDict->set('Type',    new PdfName('EmbeddedFile'));
-                $efStreamDict->set('Subtype', new PdfString($attachment['mime']));
+                if ($attachment['mime'] !== '') {
+                    // The MIME type of an embedded file is a name (§7.11.4, Table 45).
+                    $efStreamDict->set('Subtype', new PdfName($attachment['mime']));
+                }
                 $efStreamDict->set('Params',  $paramsDict);
 
                 $efObjNum = $this->allocateObject($efStream);
 
                 $filespecDict = new PdfDictionary();
                 $filespecDict->set('Type', new PdfName('Filespec'));
-                $filespecDict->set('F',    new PdfString($filename));
-                $filespecDict->set('UF',   new PdfString($filename));
+                $filespecDict->set('F',    PdfString::text($filename));
+                $filespecDict->set('UF',   PdfString::text($filename));
                 $efDict = new PdfDictionary();
                 $efDict->set('F', new PdfIndirectReference($efObjNum));
                 $filespecDict->set('EF',   $efDict);
                 $filespecObjNum = $this->allocateObject($filespecDict);
 
-                $efNames->add(new PdfString($filename));
+                $efNames->add(PdfString::text($filename));
                 $efNames->add(new PdfIndirectReference($filespecObjNum));
             }
             $efNamesDict = new PdfDictionary();

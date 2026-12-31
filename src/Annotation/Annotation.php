@@ -106,7 +106,7 @@ abstract class Annotation
      */
     public function setName(string $name): static
     {
-        $this->dict->set('NM', new PdfString($name));
+        $this->dict->set('NM', PdfString::text($name));
         return $this;
     }
 

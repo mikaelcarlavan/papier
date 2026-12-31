@@ -107,7 +107,7 @@ final class FreeTextAnnotation extends Annotation
      */
     public function setRichText(string $rt): static
     {
-        $this->dict->set('RC', new PdfString($rt));
+        $this->dict->set('RC', PdfString::text($rt));
         return $this;
     }
 }
