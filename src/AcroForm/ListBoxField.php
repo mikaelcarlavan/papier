@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Papier\AcroForm;
 
-use Papier\Objects\{PdfArray, PdfInteger, PdfName, PdfString};
+use Papier\Objects\{PdfArray, PdfName, PdfString};
 
 /**
  * List-box choice field (`/FT /Ch` without FLAG_COMBO) (ISO 32000-1 §12.7.4.4).
@@ -27,8 +27,8 @@ final class ListBoxField extends FormField
 {
     /** Allow selecting more than one item (bit 22). */
     public const FLAG_MULTI_SELECT  = 1 << 21;
-    /** Commit the selection immediately on click without a submit (bit 26). */
-    public const FLAG_COMMIT_ON_SEL = 1 << 25;
+    /** Commit the selection as soon as it is made, without leaving the field (bit 27). */
+    public const FLAG_COMMIT_ON_SEL = 1 << 26;
 
     /** @var array<string, string>  Export-value => display-label pairs. */
     private array $options = [];
@@ -65,9 +65,7 @@ final class ListBoxField extends FormField
      */
     public function setMultiSelect(bool $ms = true): static
     {
-        $ff = ($this->dict->get('Ff') instanceof PdfInteger ? $this->dict->get('Ff')->getValue() : 0);
-        $this->dict->set('Ff', new PdfInteger($ms ? ($ff | self::FLAG_MULTI_SELECT) : ($ff & ~self::FLAG_MULTI_SELECT)));
-        return $this;
+        return $this->toggleFlags(self::FLAG_MULTI_SELECT, $ms);
     }
 
     /**

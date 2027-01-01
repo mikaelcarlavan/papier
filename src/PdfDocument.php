@@ -762,6 +762,29 @@ final class PdfDocument
         return $this;
     }
 
+    /**
+     * Choose whether form fields and annotations are given an appearance
+     * stream when they are written.  On by default.
+     *
+     * An appearance stream is the drawing a viewer shows for a field or an
+     * annotation.  Papier draws it from what the object says — its rectangle,
+     * colours, border, value, text — so that a viewer has nothing to make
+     * up.  Without one, a viewer either shows nothing or makes up an
+     * appearance of its own.
+     *
+     * A field or an annotation that was given an appearance with
+     * `setAppearance()`, or that has an `/AP` entry, always keeps it.  Turn
+     * the generation off to write fields and annotations without the
+     * appearances Papier would draw:
+     *
+     *   $doc->generateAppearances(false);
+     */
+    public function generateAppearances(bool $enabled = true): static
+    {
+        $this->writer->setGenerateAppearances($enabled);
+        return $this;
+    }
+
     // ── Running (repeating) elements ────────────────────────────────────────────
 
     /** @var array<int, array{render:\Closure, when:PageRule|int|\Closure}> */

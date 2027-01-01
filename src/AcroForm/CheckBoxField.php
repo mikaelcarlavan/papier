@@ -13,6 +13,12 @@ use Papier\Objects\{PdfName};
  * The default on-value is `Yes`; change it when multiple check boxes share
  * the same fully-qualified name in a radio-button group.
  *
+ * The box is drawn with the border and the background the field was given
+ * ({@see FormField::setBorderColor()}, {@see FormField::setBackgroundColor()}),
+ * and its mark in the colour of the default appearance.  A box that was given
+ * neither is drawn with a thin black border, so that it can be seen while it
+ * is off; `setBorderStyle(0)` leaves it without one.
+ *
  * Example:
  *
  *   $cb = new CheckBoxField('form.agreeToTerms', 'agreeToTerms', 'Yes');

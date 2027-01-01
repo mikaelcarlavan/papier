@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Papier\Writer;
 
-use Papier\AcroForm\{AcroForm, FormField};
+use Papier\AcroForm\{AcroForm, CheckBoxField, FormField, RadioButtonField};
+use Papier\Annotation\Annotation;
+use Papier\Appearance\{AnnotationAppearance, AppearanceContext, AppearanceFont, DefaultAppearance, FieldAppearance};
 use Papier\Content\ContentStream;
 use Papier\Encryption\StandardSecurityHandler;
-use Papier\Font\{Font, TrueTypeFont, Type3Font};
+use Papier\Font\{Font, TrueTypeFont, Type1Font, Type3Font};
 use Papier\Graphics\Image\{JpegImage, PngImage};
 use Papier\Graphics\Pattern\TilingPattern;
 use Papier\Graphics\Shading\Shading;
@@ -86,10 +88,53 @@ final class PdfWriter
     /** @var array<string, array{font: Font, objNum: int}> */
     private array $fontRegistry = [];
 
+    /** Whether a field or an annotation that has no appearance stream is given one. */
+    private bool $generateAppearances = true;
+
+    /**
+     * What generate() adds to a form field or to an annotation when it writes
+     * it — `AP`, and with it `AS` or a widened `Rect` — keyed by the dictionary
+     * the document model holds.  The model itself is left as it is.
+     *
+     * @var \SplObjectStorage<PdfObject, array<string, PdfObject>>
+     */
+    private \SplObjectStorage $appearances;
+
+    /**
+     * Standard fonts the appearance streams fall back on, by base font name.
+     *
+     * @var array<string, Type1Font>
+     */
+    private array $fallbackFonts = [];
+
+    /**
+     * The fonts that the default appearances of the form's fields select, by
+     * resource name: what `/DR` has to hold.
+     *
+     * @var array<string, AppearanceFont>
+     */
+    private array $formFonts = [];
+
     public function __construct(string $version = '1.7')
     {
         $this->version       = $version;
         $this->objectNumbers = new \SplObjectStorage();
+        $this->appearances   = new \SplObjectStorage();
+    }
+
+    /**
+     * Choose whether the form fields and the annotations that have no
+     * appearance stream are given one, drawn from what their dictionary says
+     * (ISO 32000-1 §12.5.5).  On by default.
+     *
+     * An appearance stream is what a viewer draws: without one it either
+     * shows nothing or makes up an appearance of its own.  A field or an
+     * annotation that already has an `/AP` entry always keeps it.
+     */
+    public function setGenerateAppearances(bool $enabled = true): static
+    {
+        $this->generateAppearances = $enabled;
+        return $this;
     }
 
     /**
@@ -253,8 +298,16 @@ final class PdfWriter
             $encryptObjNum = $this->allocateObject($encryptDict);
         }
 
-        // 3. Build fonts
+        // 3. Lay out the appearance streams of the form fields and of the
+        //    annotations.  It has to come before the fonts: a subset font
+        //    keeps the glyphs of the text that was encoded by then.
+        $this->prepareAppearances();
+
+        //    Build fonts
         $fontObjNums = $this->buildFontObjects();
+        foreach ($this->fallbackFonts as $font) {
+            $this->allocateOnce($font->getDictionary());
+        }
 
         // 4. Build AcroForm fields FIRST so field object numbers are available
         //    when building page /Annots arrays (merged field+widget approach).
@@ -504,6 +557,9 @@ final class PdfWriter
         $this->offsets          = [];
         $this->pageObjNumByDict = [];
         $this->objectNumbers    = new \SplObjectStorage();
+        $this->appearances      = new \SplObjectStorage();
+        $this->fallbackFonts    = [];
+        $this->formFonts        = [];
     }
 
     /** Reserve and return the next object number, registering the object. */
@@ -534,6 +590,238 @@ final class PdfWriter
         return $this->objectNumbers->offsetExists($obj)
             ? $this->objectNumbers->offsetGet($obj)
             : $this->allocateObject($obj);
+    }
+
+    /**
+     * Store $written as indirect object $num in place of $model, the instance
+     * the document model holds: whatever nests $model is written as a
+     * reference to object $num.
+     *
+     * Used where what is written has entries the model does not — a parent, an
+     * appearance stream — so that the model stays as the caller built it.
+     */
+    private function defineObjectAs(int $num, PdfObject $model, PdfObject $written): void
+    {
+        $this->objects[$num] = $written;
+        if (!$this->objectNumbers->offsetExists($model)) {
+            $this->objectNumbers->offsetSet($model, $num);
+        }
+    }
+
+    /**
+     * $dict with $entries added or replaced — in a copy, unless there is
+     * nothing to add.
+     *
+     * @param array<string, PdfObject> $entries
+     */
+    private function withEntries(PdfDictionary $dict, array $entries): PdfDictionary
+    {
+        if ($entries === []) {
+            return $dict;
+        }
+        $copy = $this->copyDictionary($dict->getEntries());
+        foreach ($entries as $key => $value) {
+            $copy->set($key, $value);
+        }
+        return $copy;
+    }
+
+    // ── Appearance streams ────────────────────────────────────────────────────
+
+    /**
+     * Build the appearance of every form field and of every annotation that
+     * has none (ISO 32000-1 §12.5.5), to be added when they are written, and
+     * note the fonts the form's resources have to hold.
+     */
+    private function prepareAppearances(): void
+    {
+        $context = new AppearanceContext(
+            fn(?string $name, bool $bold): ?AppearanceFont => $this->appearanceFont($name, $bold),
+            // PDF/A-1 has no transparency; a PDF/A document, whose output
+            // intent here is an RGB one, has no device CMYK either.
+            transparency: $this->pdfa === null || $this->pdfa[0] !== 1,
+            deviceCmyk: $this->pdfa === null,
+        );
+
+        if ($this->acroForm !== null) {
+            $builder   = new FieldAppearance($context);
+            $form      = $this->acroForm->getDictionary();
+            $inherited = [];
+            foreach (['DA', 'Q'] as $key) {
+                if ($form->has($key)) {
+                    $inherited[$key] = $form->get($key);
+                }
+            }
+            $this->noteFormFont($inherited['DA'] ?? null);
+            foreach ($this->acroForm->getFields() as $field) {
+                $this->prepareFieldAppearance($field, $inherited, $builder);
+            }
+        }
+
+        if (!$this->generateAppearances) {
+            return;
+        }
+        $builder = new AnnotationAppearance($context);
+        foreach ($this->pages as $page) {
+            foreach ($page->getAnnotations() as $annotation) {
+                // An annotation given as a bare object is its author's business.
+                if (!$annotation instanceof Annotation) {
+                    continue;
+                }
+                $dict = $annotation->getDictionary();
+                if ($dict->has('AP') || $this->appearances->offsetExists($dict)) {
+                    continue;
+                }
+                $entries = $builder->build($dict);
+                if ($entries !== null) {
+                    $this->appearances->offsetSet($dict, $this->compressed($entries));
+                }
+            }
+        }
+    }
+
+    /**
+     * @param array<string, PdfObject> $inherited  Entries of the fields above this one, and of the form.
+     */
+    private function prepareFieldAppearance(FormField $field, array $inherited, FieldAppearance $builder): void
+    {
+        $dict = $field->getDictionary();
+        $kids = $field->getKids();
+        $this->noteFormFont($dict->get('DA'));
+
+        if (!empty($kids)) {
+            foreach (FieldAppearance::INHERITED as $key) {
+                if ($dict->has($key)) {
+                    $inherited[$key] = $dict->get($key);
+                }
+            }
+            foreach ($kids as $kid) {
+                $this->prepareFieldAppearance($kid, $inherited, $builder);
+            }
+            return;
+        }
+
+        if (!$this->generateAppearances || !$field->isWidget() || $dict->has('AP')) {
+            return;
+        }
+        $onState = match (true) {
+            $field instanceof CheckBoxField    => $field->getOnValue(),
+            $field instanceof RadioButtonField => $field->getExportValue(),
+            default                            => null,
+        };
+        $entries = $builder->build($dict, $inherited, $onState) ?? [];
+        // Apple's PDFKit draws a text or a choice field itself, with the
+        // default appearance and the quadding the field carries — not with
+        // those it takes from the form or from the field above it, which it
+        // leaves out.  What the field inherits is written on it.
+        foreach (['DA', 'Q'] as $key) {
+            if (!$dict->has($key) && isset($inherited[$key])) {
+                $entries[$key] = clone $inherited[$key];
+            }
+        }
+        if ($entries !== []) {
+            $this->appearances->offsetSet($dict, $this->compressed($entries));
+        }
+    }
+
+    /**
+     * Note the font a default appearance string selects: the form's resources
+     * (`/DR`) have to hold it, whether there is a value to write with it now
+     * or not — it is the font a viewer uses when the user types.
+     *
+     * A font of the document is always noted.  For a name the document does
+     * not know, the standard font the appearance streams fall back on is —
+     * when appearance streams are generated at all.
+     */
+    private function noteFormFont(?PdfObject $da): void
+    {
+        if (!$da instanceof PdfString) {
+            return;
+        }
+        $name = DefaultAppearance::parse($da->getValue())->fontName;
+        if ($name === null || isset($this->formFonts[$name])) {
+            return;
+        }
+        if (!isset($this->fontRegistry[$name]) && !$this->generateAppearances) {
+            return;
+        }
+        $font = $this->appearanceFont($name, false);
+        if ($font !== null) {
+            $this->formFonts[$name] = $font;
+        }
+    }
+
+    /**
+     * The font an appearance stream uses for a resource name: the document's
+     * own, or — for a name it does not know, and for no name at all —
+     * Helvetica.  A PDF/A document gets no such fallback: a standard font is
+     * not embedded.
+     */
+    private function appearanceFont(?string $name, bool $bold): ?AppearanceFont
+    {
+        if ($name !== null && isset($this->fontRegistry[$name])) {
+            $font = $this->fontRegistry[$name]['font'];
+            return new AppearanceFont($name, $font, $font->getDictionary());
+        }
+        if ($this->pdfa !== null) {
+            return null;
+        }
+        $base = $bold ? 'Helvetica-Bold' : 'Helvetica';
+        $font = $this->fallbackFonts[$base] ??= new Type1Font($base);
+        return new AppearanceFont($name ?? ($bold ? 'HeBo' : 'Helv'), $font, $font->getDictionary());
+    }
+
+    /**
+     * Compress the appearance streams of the entries a builder returned.
+     *
+     * @param array<string, PdfObject> $entries
+     *
+     * @return array<string, PdfObject>
+     */
+    private function compressed(array $entries): array
+    {
+        $ap = $entries['AP'] ?? null;
+        if ($ap instanceof PdfDictionary) {
+            foreach ($ap->getEntries() as $appearance) {
+                $streams = $appearance instanceof PdfDictionary ? $appearance->getEntries() : [$appearance];
+                foreach ($streams as $stream) {
+                    if ($stream instanceof PdfStream) {
+                        $stream->compress();
+                    }
+                }
+            }
+        }
+        return $entries;
+    }
+
+    /**
+     * The form's default resources (`/DR`) with the fonts its fields' default
+     * appearances select — in a copy; null when there is nothing to add, or
+     * when the caller's `/DR` is not a plain dictionary to add to.
+     */
+    private function formResources(?PdfObject $resources): ?PdfDictionary
+    {
+        if ($this->formFonts === [] || ($resources !== null && !$resources instanceof PdfDictionary)) {
+            return null;
+        }
+        $fonts = $resources?->get('Font');
+        if ($fonts !== null && !$fonts instanceof PdfDictionary) {
+            return null;
+        }
+        $merged = $this->copyDictionary($fonts?->getEntries() ?? []);
+        $added  = false;
+        foreach ($this->formFonts as $name => $font) {
+            if (!$merged->has((string) $name)) {
+                $merged->set((string) $name, $font->reference);
+                $added = true;
+            }
+        }
+        if (!$added) {
+            return null;
+        }
+        $copy = $this->copyDictionary($resources?->getEntries() ?? []);
+        $copy->set('Font', $merged);
+        return $copy;
     }
 
     private function buildFontObjects(): array
@@ -677,22 +965,28 @@ final class PdfWriter
 
         foreach ($page->getAnnotations() as $annot) {
             $hasAnnots = true;
-            $annotDict = ($annot instanceof \Papier\Annotation\Annotation)
+            $annotDict = ($annot instanceof Annotation)
                 ? $annot->getDictionary()
                 : $annot;
-            // Streams nested in an annotation (Sound, Movie/Media, appearance,
-            // etc.) become indirect objects in resolveObjects().
-            $annotObjNum = $this->allocateObject($annotDict);
+            // What is written is the annotation with its appearance, when one
+            // was built for it.  Streams nested in an annotation (Sound,
+            // Movie/Media, appearance, etc.) become indirect objects in
+            // resolveObjects().
+            $written = ($annotDict instanceof PdfDictionary && $this->appearances->offsetExists($annotDict))
+                ? $this->withEntries($annotDict, $this->appearances->offsetGet($annotDict))
+                : $annotDict;
+            $annotObjNum = $this->nextObjNum++;
+            $this->defineObjectAs($annotObjNum, $annotDict, $written);
             $annotsArray->add(new PdfIndirectReference($annotObjNum));
         }
 
         // Merged form field+widget objects were already allocated in buildAcroForm();
-        // include them in the page /Annots array using their pre-allocated object numbers.
+        // include them in the page /Annots array using their object numbers.
         foreach ($page->getFormFields() as $field) {
-            $objNum = $field->getAllocatedObjNum();
-            if ($objNum !== null) {
+            $fieldDict = $field->getDictionary();
+            if ($this->objectNumbers->offsetExists($fieldDict)) {
                 $hasAnnots = true;
-                $annotsArray->add(new PdfIndirectReference($objNum));
+                $annotsArray->add(new PdfIndirectReference($this->objectNumbers->offsetGet($fieldDict)));
             }
         }
 
@@ -1070,32 +1364,48 @@ final class PdfWriter
             $fieldObjNum = $this->buildFormField($field);
             $fieldRefs->add(new PdfIndirectReference($fieldObjNum));
         }
-        $dict->set('Fields', $fieldRefs);
 
-        return $dict;
+        $entries   = ['Fields' => $fieldRefs];
+        $resources = $this->formResources($dict->get('DR'));
+        if ($resources !== null) {
+            $entries['DR'] = $resources;
+        }
+        return $this->withEntries($dict, $entries);
     }
 
-    private function buildFormField(FormField $field): int
+    /**
+     * Write a field and the fields under it.  What is written is the field's
+     * dictionary with what only the writer knows: the reference to its parent,
+     * the references to its kids, its appearance.
+     */
+    private function buildFormField(FormField $field, ?int $parentObjNum = null): int
     {
-        $dict = $field->getDictionary();
-        $kids = $field->getKids();
+        // The number comes first: the kids refer to it.
+        $objNum = $this->nextObjNum++;
+        $dict   = $field->getDictionary();
+        $kids   = $field->getKids();
 
+        $entries = [];
+        if ($parentObjNum !== null) {
+            $entries['Parent'] = new PdfIndirectReference($parentObjNum);
+        }
         if (!empty($kids)) {
             // Non-terminal field: has child fields; /FT is inherited, not required here.
             $kidsArr = new PdfArray();
             foreach ($kids as $kid) {
-                $kidNum = $this->buildFormField($kid);
-                $kidsArr->add(new PdfIndirectReference($kidNum));
+                $kidsArr->add(new PdfIndirectReference($this->buildFormField($kid, $objNum)));
             }
-            $dict->set('Kids', $kidsArr);
-        } else {
-            // Terminal (leaf) field: ensure /FT is set.
-            if (!$dict->has('FT')) {
-                $dict->set('FT', new PdfName($field->getFieldType()));
-            }
+            $entries['Kids'] = $kidsArr;
+        } elseif ($dict->has('T') && !$dict->has('FT')) {
+            // Terminal (leaf) field: ensure /FT is set.  A kid without a name
+            // is not a field but a widget of its parent, whose type it has.
+            $entries['FT'] = new PdfName($field->getFieldType());
+        }
+        if ($this->appearances->offsetExists($dict)) {
+            $entries += $this->appearances->offsetGet($dict);
         }
 
-        $objNum = $this->allocateObject($dict);
+        $this->defineObjectAs($objNum, $dict, $this->withEntries($dict, $entries));
         $field->setAllocatedObjNum($objNum);
         return $objNum;
     }

@@ -11,15 +11,13 @@ use Papier\Objects\{PdfArray, PdfName, PdfReal};
  * Line annotation with optional arrowheads (`/Subtype /Line`).
  *
  * The line runs from (`$lx1`, `$ly1`) to (`$lx2`, `$ly2`) inside the
- * bounding rectangle (`$x1`…`$y2`).  Call {@see self::finalize()} after
- * construction to write the `/L` array.
+ * bounding rectangle (`$x1`…`$y2`).
  *
  * Example:
  *
  *   $line = new LineAnnotation(70, 698, 302, 722,  72, 700, 300, 720);
- *   $line->finalize()
- *        ->setLineEndings('OpenArrow', 'None')
- *        ->setColor(1.0, 0.0, 0.0);
+ *   $line->setLineEndings('OpenArrow', 'None')
+ *        ->setColor(Color::rgb(1.0, 0.0, 0.0));
  */
 final class LineAnnotation extends Annotation
 {
@@ -29,6 +27,7 @@ final class LineAnnotation extends Annotation
         private float $lx2, private float $ly2,
     ) {
         parent::__construct($x1, $y1, $x2, $y2);
+        $this->writeLine();
     }
 
     public function getSubtype(): string { return 'Line'; }
@@ -36,9 +35,15 @@ final class LineAnnotation extends Annotation
     /**
      * Write the `/L` line-endpoint array from the constructor coordinates.
      *
-     * Must be called after construction to produce a valid annotation.
+     * The constructor already does it: calling this is no longer needed, and
+     * changes nothing.
      */
     public function finalize(): static
+    {
+        return $this->writeLine();
+    }
+
+    private function writeLine(): static
     {
         $l = new PdfArray();
         $l->add(new PdfReal($this->lx1));

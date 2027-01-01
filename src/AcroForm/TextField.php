@@ -68,9 +68,7 @@ final class TextField extends FormField
      */
     public function setMultiline(bool $ml = true): static
     {
-        $ff = ($this->dict->get('Ff') instanceof PdfInteger ? $this->dict->get('Ff')->getValue() : 0);
-        $this->dict->set('Ff', new PdfInteger($ml ? ($ff | self::FLAG_MULTILINE) : ($ff & ~self::FLAG_MULTILINE)));
-        return $this;
+        return $this->toggleFlags(self::FLAG_MULTILINE, $ml);
     }
 
     /**
@@ -83,9 +81,7 @@ final class TextField extends FormField
      */
     public function setPassword(bool $pw = true): static
     {
-        $ff = ($this->dict->get('Ff') instanceof PdfInteger ? $this->dict->get('Ff')->getValue() : 0);
-        $this->dict->set('Ff', new PdfInteger($pw ? ($ff | self::FLAG_PASSWORD) : ($ff & ~self::FLAG_PASSWORD)));
-        return $this;
+        return $this->toggleFlags(self::FLAG_PASSWORD, $pw);
     }
 
 
@@ -100,8 +96,6 @@ final class TextField extends FormField
      */
     public function setRichText(bool $rt = true): static
     {
-        $ff = ($this->dict->get('Ff') instanceof PdfInteger ? $this->dict->get('Ff')->getValue() : 0);
-        $this->dict->set('Ff', new PdfInteger($rt ? ($ff | self::FLAG_RICH_TEXT) : ($ff & ~self::FLAG_RICH_TEXT)));
-        return $this;
+        return $this->toggleFlags(self::FLAG_RICH_TEXT, $rt);
     }
 }
