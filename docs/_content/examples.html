@@ -1,7 +1,7 @@
 <!-- title: Examples -->
 <!-- description: Thirty-four runnable scripts in examples/ covering every feature of Papier, from hello world to signatures, and how to run and verify them. -->
 <h1>Examples</h1>
-<p class="lead">The <code>examples/</code> directory contains runnable, self-contained scripts — one per feature area. They are the fastest way to see a working call sequence, and they double as the library's integration test suite.</p>
+<p class="lead">The <code>examples/</code> directory contains runnable scripts — one per feature area. They are the fastest way to see a working call sequence, and they double as the library's integration test suite.</p>
 
 <h2 id="running-an-example">Running an example</h2>
 <p>Every script is a plain PHP file with no arguments and no configuration. Install dependencies once, then run whichever script interests you:</p>
@@ -12,13 +12,14 @@ php examples/01_hello_world.php</code></pre>
 <div class="note">
   <p>Examples 15, 20 and 21 embed font files. <code>Lato-Regular.ttf</code> ships in <code>examples/</code>; the CJK examples fall back gracefully if a system CJK font is not found, so they still run on a bare machine.</p>
 </div>
+<p>One script is different: <code>09_read_pdf.php</code> writes nothing. It reads the PDF that <code>02_text_formatting.php</code> writes, so run example 02 first; without that file, example 09 stops and asks for it. Every other script runs on its own.</p>
 
 <h2 id="verifying-the-output">Verifying the output</h2>
 <p>Producing a file that parses is not the same as producing a file that <em>displays</em>. A PDF can be structurally valid and still render as a blank page if a resource name is wrong or a content stream is malformed.</p>
 <p>The verification tool closes that gap:</p>
 <pre><code class="language-bash">php tools/verify.php</code></pre>
-<p>It runs every example, renders each resulting PDF with Ghostscript, and runs <code>qpdf --check</code> over it. Ghostscript catches content-level problems — a page that raster­ises to nothing, an undefined operator, a missing font resource. <code>qpdf --check</code> catches structural problems — bad offsets, broken object streams, an inconsistent cross-reference table, damaged filters. Between them they confirm that the files a change produces are not merely well-formed but actually usable.</p>
-<p>Run it after any change to the writer. It needs <code>gs</code> and <code>qpdf</code> on your <code>PATH</code>; both are available from Homebrew and every mainstream Linux package manager.</p>
+<p>It works on the PDFs the examples have written to <code>examples/output/</code>, or on those of the directory given as its first argument: it renders each with Ghostscript and runs <code>qpdf --check</code> over it, skipping encrypted files. Ghostscript catches content-level problems — a page that raster­ises to nothing, an undefined operator, a missing font resource. <code>qpdf --check</code> catches structural problems — bad offsets, broken object streams, an inconsistent cross-reference table, damaged filters. Between them they confirm that the files a change produces are not merely well-formed but actually usable.</p>
+<p>The tool does not run the examples itself: after any change to the writer, run them again, then the tool. With no PDF to check, it stops and asks for the examples to be run. It needs <code>gs</code> and <code>qpdf</code> on your <code>PATH</code>; both are available from Homebrew and every mainstream Linux package manager.</p>
 <p>For archival output there is also a validator you can call from your own code:</p>
 <pre><code class="language-php">use Papier\Validation\PdfAValidator;
 
@@ -146,7 +147,7 @@ $issues = PdfAValidator::validate($pdfBytes);   // [] means structurally conform
 <h2 id="using-examples-as-a-starting-point">Using an example as a starting point</h2>
 <p>The scripts are written to be copied. Each begins with a comment block stating what it demonstrates and which section of ISO 32000-1 applies, uses grouped <code>use</code> statements so the imports are easy to lift, and keeps setup and output separated by section comments.</p>
 <p>The most common adaptation is to swap the output. Every example calls <code>save()</code> or <code>toString()</code> near the end:</p>
-<pre><code class="language-php">$doc-&gt;save("$outDir/01_hello_world.pdf");   // write to disk
+<pre><code class="language-php">$doc-&gt;save(__DIR__ . '/output/01_hello_world.pdf');   // write to disk
 
-$bytes = $doc-&gt;toString();                  // or keep it in memory</code></pre>
+$bytes = $doc-&gt;toString();                            // or keep it in memory</code></pre>
 <p>Use <code>toString()</code> when you are streaming a response, storing the document in a database, or passing it straight to <code>PdfParser</code> — as several of the examples do to verify their own output without touching the filesystem.</p>

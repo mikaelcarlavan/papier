@@ -29,6 +29,9 @@ use Papier\Multimedia\{
     MovieActivation, MovieDictionary, SoundStream,
 };
 
+$outDir = __DIR__ . '/output';
+@mkdir($outDir, 0777, true);
+
 $doc  = PdfDocument::create();
 $doc->setTitle('Multimedia Demo');
 $f1   = $doc->addFont('Helvetica');

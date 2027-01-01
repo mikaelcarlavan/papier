@@ -23,6 +23,9 @@ use Papier\Elements\{Color, Line, Rectangle, SoundElement, Text, VideoElement};
 use Papier\Multimedia\{MediaClip, MediaPlayParams, SoundStream};
 use Papier\Structure\{PdfPage, PageTransition};
 
+$outDir = __DIR__ . '/output';
+@mkdir($outDir, 0777, true);
+
 $doc = PdfDocument::create();
 $doc->setTitle('Transitions & Media Elements');
 $f1  = $doc->addFont('Helvetica');

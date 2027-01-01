@@ -19,6 +19,9 @@ use Papier\PdfDocument;
 use Papier\Content\ContentStream;
 use Papier\Elements\{Color, Line, Text, TextBox};
 
+$outDir = __DIR__ . '/output';
+@mkdir($outDir, 0777, true);
+
 $doc = PdfDocument::create();
 $doc->setTitle('Text Formatting');
 

@@ -19,6 +19,9 @@ use Papier\PdfDocument;
 use Papier\Content\ContentStream;
 use Papier\Elements\{Circle, Color, Line, Rectangle, Text};
 
+$outDir = __DIR__ . '/output';
+@mkdir($outDir, 0777, true);
+
 $doc = PdfDocument::create();
 $doc->setTitle('Vector Graphics');
 

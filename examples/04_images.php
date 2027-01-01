@@ -22,6 +22,9 @@ if (!extension_loaded('gd')) {
     exit(0);
 }
 
+$outDir = __DIR__ . '/output';
+@mkdir($outDir, 0777, true);
+
 $doc  = PdfDocument::create();
 $doc->setTitle('Images');
 $f1   = $doc->addFont('Helvetica-Bold');

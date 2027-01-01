@@ -25,6 +25,8 @@ use Papier\Elements\{Color, Table, TableCell, Text};
 use Papier\Font\TrueTypeFont;
 
 $fontPath = __DIR__ . '/Lato-Regular.ttf';
+$outDir   = __DIR__ . '/output';
+@mkdir($outDir, 0777, true);
 
 // 1 mm in points (the issue's helper pt()): 1 mm = 72 / 25.4 pt.
 $mm = static fn (float $v): float => $v * 72.0 / 25.4;

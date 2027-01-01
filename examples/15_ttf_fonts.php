@@ -16,6 +16,9 @@ require_once __DIR__ . '/../vendor/autoload.php';
 use Papier\PdfDocument;
 use Papier\Elements\{Color, Line, Rectangle, Text};
 
+$outDir = __DIR__ . '/output';
+@mkdir($outDir, 0777, true);
+
 $doc = PdfDocument::create();
 $doc->setTitle('TTF / OTF Font Embedding');
 
