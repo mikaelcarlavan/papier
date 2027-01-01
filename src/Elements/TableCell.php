@@ -73,10 +73,10 @@ final class TableCell
     // ── Colours ───────────────────────────────────────────────────────────────
 
     /** Per-cell background fill colour, or null to inherit. */
-    public ?Color $bgColor = null;
+    public Color|string|null $bgColor = null;
 
     /** Per-cell text colour, or null to inherit. */
-    public ?Color $textColor = null;
+    public Color|string|null $textColor = null;
 
     // ── Padding ───────────────────────────────────────────────────────────────
 
@@ -95,7 +95,7 @@ final class TableCell
     // ── Borders ───────────────────────────────────────────────────────────────
 
     /** Override border colour for all four sides of this cell, or null to inherit. */
-    public ?Color $borderColor = null;
+    public Color|string|null $borderColor = null;
 
     /** Override border width for all four sides of this cell, or -1 to inherit. */
     public float $borderWidth = -1;
@@ -215,9 +215,10 @@ final class TableCell
     /**
      * Set the cell background colour.
      *
-     * @param Color $color  Fill colour.
+     * @param Color|string $color  Fill colour: a {@see Color}, `'#rrggbb'`, or the
+     *                             name of a colour of the document's theme.
      */
-    public function bg(Color $color): self
+    public function bg(Color|string $color): self
     {
         $this->bgColor = $color;
         return $this;
@@ -226,9 +227,10 @@ final class TableCell
     /**
      * Set the cell text colour.
      *
-     * @param Color $color  Text colour.
+     * @param Color|string $color  Text colour: a {@see Color}, `'#rrggbb'`, or the
+     *                             name of a colour of the document's theme.
      */
-    public function color(Color $color): self
+    public function color(Color|string $color): self
     {
         $this->textColor = $color;
         return $this;
@@ -282,10 +284,11 @@ final class TableCell
     /**
      * Override the border colour and width for all sides of this cell.
      *
-     * @param Color $color  Border colour.
-     * @param float $width  Border width in points (-1 = inherit).
+     * @param Color|string $color  Border colour: a {@see Color}, `'#rrggbb'`, or
+     *                             the name of a colour of the document's theme.
+     * @param float        $width  Border width in points (-1 = inherit).
      */
-    public function border(Color $color, float $width = -1): self
+    public function border(Color|string $color, float $width = -1): self
     {
         $this->borderColor = $color;
         $this->borderWidth = $width;

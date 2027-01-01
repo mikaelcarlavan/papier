@@ -15,6 +15,8 @@ use Papier\Objects\{PdfArray, PdfDictionary, PdfInteger, PdfName, PdfString};
 use Papier\OptionalContent\OCProperties;
 use Papier\Parser\{ImportedPage, PdfParser};
 use Papier\Structure\{PageLabelStyle, PdfOutline, PdfPage};
+use Papier\Ui\Layout\Context;
+use Papier\Ui\Theme;
 use Papier\Viewer\ViewerPreferences;
 use Papier\Writer\PdfWriter;
 
@@ -49,6 +51,20 @@ final class PdfDocument
     private PdfWriter    $writer;
     private DocumentInfo $info;
     private XmpMetadata  $xmp;
+
+    /** The theme that applies to what is added from now on, if any. */
+    private ?Theme $theme = null;
+
+    /**
+     * The fonts registered for a theme, by standard font name or file path:
+     * each face is registered once, when a first element asks for it.
+     *
+     * @var array<string, string>  Face => resource name.
+     */
+    private array $themeFonts = [];
+
+    /** The form set with {@see self::setAcroForm()} or created by {@see self::form()}. */
+    private ?AcroForm $acroForm = null;
 
     private function __construct(string $version = '1.7')
     {
@@ -221,12 +237,53 @@ final class PdfDocument
     /**
      * Give the page's resources a live resolver from font resource names to the
      * registered {@see Font} metrics objects, so elements can measure text using
-     * real glyph advance widths (matching what is rendered).
+     * real glyph advance widths (matching what is rendered), and give the page
+     * the way to ask for the theme in force.
      */
     private function attachFontMetrics(PdfPage $page): void
     {
         $page->getResources()->setFontMetricsResolver(
             fn (string $name): ?Font => $this->writer->getFontMetrics($name)
+        );
+        $page->setThemeResolver(fn (): ?Context => $this->themeContext($page));
+    }
+
+    // ── Theme ─────────────────────────────────────────────────────────────────
+
+    /**
+     * Put a theme on the document.  It applies to what is added afterwards:
+     * an element is drawn when it is added to its page, so what is already
+     * there keeps the look it was given.
+     *
+     *   $doc = PdfDocument::create()->theme(Theme::default());
+     *
+     * Calling it again changes the theme for what follows; a document may
+     * use several.  Without a theme, nothing is themed.
+     */
+    public function theme(Theme $theme): static
+    {
+        $this->theme = $theme;
+        return $this;
+    }
+
+    /** The theme in force, or null when the document has none. */
+    public function getTheme(): ?Theme
+    {
+        return $this->theme;
+    }
+
+    /** The rendering context an element added to $page is handed, or null without a theme. */
+    private function themeContext(PdfPage $page): ?Context
+    {
+        if ($this->theme === null) {
+            return null;
+        }
+        return new Context(
+            $this,
+            $this->theme,
+            fn (string $font, bool $subset): string
+                => $this->themeFonts[$font . ($subset ? '#subset' : '')] ??= $this->addFont($font, '', $subset),
+            fn (): int => (int) array_search($page, $this->writer->getPages(), true) + 1,
         );
     }
 
@@ -546,8 +603,26 @@ final class PdfDocument
      */
     public function setAcroForm(AcroForm $form): static
     {
+        $this->acroForm = $form;
         $this->writer->setAcroForm($form);
         return $this;
+    }
+
+    /**
+     * The document's interactive form: the one given to
+     * {@see self::setAcroForm()}, or a new one, attached to the document the
+     * first time this is called.
+     *
+     *   $form = $doc->form();
+     *   $form->addField($field);
+     *   $page->addFormField($field);
+     */
+    public function form(): AcroForm
+    {
+        if ($this->acroForm === null) {
+            $this->setAcroForm(new AcroForm());
+        }
+        return $this->acroForm;
     }
 
     /**

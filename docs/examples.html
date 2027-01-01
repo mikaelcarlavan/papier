@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Examples — Papier</title>
-<meta name="description" content="Thirty-four runnable scripts in examples/ covering every feature of Papier, from hello world to signatures, and how to run and verify them.">
+<meta name="description" content="Thirty-nine runnable scripts in examples/ covering every feature of Papier, from hello world to signatures, and how to run and verify them.">
 <meta property="og:title" content="Examples — Papier">
-<meta property="og:description" content="Thirty-four runnable scripts in examples/ covering every feature of Papier, from hello world to signatures, and how to run and verify them.">
+<meta property="og:description" content="Thirty-nine runnable scripts in examples/ covering every feature of Papier, from hello world to signatures, and how to run and verify them.">
 <meta property="og:type" content="website">
 <link rel="stylesheet" href="assets/style.css">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -46,7 +46,7 @@
 
 <div class="layout">
   <nav class="sidebar" aria-label="Documentation">
-<div class="nav-section"><h4>Getting started</h4><ul><li><a href="index.html">Introduction</a></li><li><a href="installation.html">Installation</a></li><li><a href="quickstart.html">Quick start</a></li></ul></div><div class="nav-section"><h4>Creating PDFs</h4><ul><li><a href="documents.html">Documents &amp; pages</a></li><li><a href="text.html">Text &amp; fonts</a></li><li><a href="graphics.html">Graphics</a></li><li><a href="images.html">Images</a></li><li><a href="tables.html">Tables</a></li></ul></div><div class="nav-section"><h4>Interactivity</h4><ul><li><a href="forms.html">Forms</a></li><li><a href="annotations.html">Annotations</a></li><li><a href="navigation.html">Bookmarks &amp; navigation</a></li><li><a href="multimedia.html">Layers &amp; multimedia</a></li></ul></div><div class="nav-section"><h4>Advanced</h4><ul><li><a href="security.html">Encryption &amp; signatures</a></li><li><a href="accessibility.html">Tagged PDF &amp; PDF/A</a></li><li><a href="file-structure.html">File structure</a></li><li><a href="reading.html">Reading PDFs</a></li></ul></div><div class="nav-section"><h4>Reference</h4><ul><li><a href="examples.html" class="active">Examples</a></li><li><a href="changelog.html">Changelog</a></li></ul></div>
+<div class="nav-section"><h4>Getting started</h4><ul><li><a href="index.html">Introduction</a></li><li><a href="installation.html">Installation</a></li><li><a href="quickstart.html">Quick start</a></li></ul></div><div class="nav-section"><h4>Creating PDFs</h4><ul><li><a href="documents.html">Documents &amp; pages</a></li><li><a href="text.html">Text &amp; fonts</a></li><li><a href="graphics.html">Graphics</a></li><li><a href="images.html">Images</a></li><li><a href="tables.html">Tables</a></li><li><a href="themes.html">Themes</a></li></ul></div><div class="nav-section"><h4>Interactivity</h4><ul><li><a href="forms.html">Forms</a></li><li><a href="annotations.html">Annotations</a></li><li><a href="navigation.html">Bookmarks &amp; navigation</a></li><li><a href="multimedia.html">Layers &amp; multimedia</a></li></ul></div><div class="nav-section"><h4>Advanced</h4><ul><li><a href="security.html">Encryption &amp; signatures</a></li><li><a href="accessibility.html">Tagged PDF &amp; PDF/A</a></li><li><a href="file-structure.html">File structure</a></li><li><a href="reading.html">Reading PDFs</a></li></ul></div><div class="nav-section"><h4>Reference</h4><ul><li><a href="examples.html" class="active">Examples</a></li><li><a href="changelog.html">Changelog</a></li></ul></div>
   </nav>
 
   <main id="main">
@@ -59,9 +59,9 @@
 <div class="code-block" data-lang="bash"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-kw">composer</span> install
 <span class="t-kw">php</span> examples/01_hello_world.php</code></pre></div>
 <p>Each script prints what it created and writes its output to <code>examples/output/</code>, creating that directory if it does not exist. Nothing is written anywhere else, so you can delete <code>examples/output/</code> at any time to start clean.</p>
-<p>Some scripts also print diagnostics rather than only producing a file. Example 17 reports the size difference between a classic and a compressed build; example 18 proves that the original bytes survive an incremental update unchanged; example 29 prints the text it extracted so you can compare it to what was written.</p>
+<p>Some scripts also print diagnostics rather than only producing a file. Example 17 reports the size difference between a classic and a compressed build; example 18 proves that the original bytes survive an incremental update unchanged; example 29 prints the text it extracted so you can compare it to what was written; example 36 writes the default theme out as a JSON file next to its PDFs.</p>
 <div class="note">
-  <p>Examples 15, 20 and 21 embed font files. <code>Lato-Regular.ttf</code> ships in <code>examples/</code>; the CJK examples fall back gracefully if a system CJK font is not found, so they still run on a bare machine.</p>
+  <p>Examples 15, 20, 21, 34, 36 and 38 embed font files. <code>Lato-Regular.ttf</code> ships in <code>examples/</code>; the CJK examples fall back gracefully if a system CJK font is not found, so they still run on a bare machine.</p>
 </div>
 <p>One script is different: <code>09_read_pdf.php</code> writes nothing. It reads the PDF that <code>02_text_formatting.php</code> writes, so run example 02 first; without that file, example 09 stops and asks for it. Every other script runs on its own.</p>
 
@@ -86,6 +86,19 @@
   </tbody>
 </table>
 <p>Start here, then read <a href="quickstart.html">Quickstart</a> and <a href="documents.html">Documents</a>.</p>
+
+<h2 id="themes">Themes</h2>
+<table>
+  <thead><tr><th>File</th><th>Demonstrates</th></tr></thead>
+  <tbody>
+    <tr><td><code>34_theme.php</code></td><td>One page drawn three times — under the default theme, under a client's theme made by changing a few of its values, and under the <code>editorial</code> preset: text styles, boxes, a table, form fields, and values given by name.</td></tr>
+    <tr><td><code>35_themed_invoice.php</code></td><td>A complete invoice — addresses, a striped table with its totals, a payment panel, a running footer — in which no font, colour or size is spelled out.</td></tr>
+    <tr><td><code>36_theme_files.php</code></td><td>Themes kept in files: a JSON one and a PHP one from <code>examples/themes/</code>, each put on top of the default theme with <code>extend()</code>, and a theme written out with <code>toArray()</code>.</td></tr>
+    <tr><td><code>37_themed_form.php</code></td><td>A form whose thirteen fields and buttons take their look from the theme, with a field and a button variant of its own.</td></tr>
+    <tr><td><code>38_themable_element.php</code></td><td>Two elements written in the example — a badge and a callout — that read the theme through <code>Themable</code>, on a theme built from nothing.</td></tr>
+  </tbody>
+</table>
+<p>See <a href="themes.html">Themes</a>.</p>
 
 <h2 id="graphics-and-images">Graphics and images</h2>
 <table>
@@ -207,7 +220,7 @@
 </article>
   </main>
 
-  <aside class="toc"><h4>On this page</h4><ul><li class="lvl-2"><a href="#running-an-example">Running an example</a></li><li class="lvl-2"><a href="#verifying-the-output">Verifying the output</a></li><li class="lvl-2"><a href="#basics">Basics</a></li><li class="lvl-2"><a href="#graphics-and-images">Graphics and images</a></li><li class="lvl-2"><a href="#text-and-fonts">Text and fonts</a></li><li class="lvl-2"><a href="#tables">Tables</a></li><li class="lvl-2"><a href="#forms-and-annotations">Forms and annotations</a></li><li class="lvl-2"><a href="#navigation-and-document-features">Navigation and document features</a></li><li class="lvl-2"><a href="#page-operations">Page operations</a></li><li class="lvl-2"><a href="#file-structure-examples">File structure</a></li><li class="lvl-2"><a href="#reading-examples">Reading and extraction</a></li><li class="lvl-2"><a href="#security-and-archival">Security, signatures and archival</a></li><li class="lvl-2"><a href="#using-examples-as-a-starting-point">Using an example as a starting point</a></li></ul></aside>
+  <aside class="toc"><h4>On this page</h4><ul><li class="lvl-2"><a href="#running-an-example">Running an example</a></li><li class="lvl-2"><a href="#verifying-the-output">Verifying the output</a></li><li class="lvl-2"><a href="#basics">Basics</a></li><li class="lvl-2"><a href="#themes">Themes</a></li><li class="lvl-2"><a href="#graphics-and-images">Graphics and images</a></li><li class="lvl-2"><a href="#text-and-fonts">Text and fonts</a></li><li class="lvl-2"><a href="#tables">Tables</a></li><li class="lvl-2"><a href="#forms-and-annotations">Forms and annotations</a></li><li class="lvl-2"><a href="#navigation-and-document-features">Navigation and document features</a></li><li class="lvl-2"><a href="#page-operations">Page operations</a></li><li class="lvl-2"><a href="#file-structure-examples">File structure</a></li><li class="lvl-2"><a href="#reading-examples">Reading and extraction</a></li><li class="lvl-2"><a href="#security-and-archival">Security, signatures and archival</a></li><li class="lvl-2"><a href="#using-examples-as-a-starting-point">Using an example as a starting point</a></li></ul></aside>
 </div>
 
 <footer class="footer">

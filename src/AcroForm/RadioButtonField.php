@@ -63,6 +63,9 @@ final class RadioButtonField extends FormField
     /** Without the Radio bit the field is a check box. */
     protected function kindFlags(): int { return self::FLAG_RADIO; }
 
+    /** The mark of a radio button takes the colour a theme gives to check marks. */
+    protected function themeKind(): string { return 'toggle'; }
+
     /**
      * Select a button by setting the value of the group (`/V`) to its export
      * value.

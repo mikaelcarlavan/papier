@@ -1,0 +1,481 @@
+<!-- title: Themes -->
+<!-- description: Give a whole document one look: named colours, fonts and sizes, text styles, and variants for tables, boxes, rules, form fields and buttons. -->
+<h1>Themes</h1>
+<p class="lead">A theme names the values a document is made of — colours, fonts, sizes, spacings, radii, shadows — and says how each kind of element looks. It is put on the document once, and what is added afterwards takes its look from it: a text names a style, a table or a box names a variant, and the code that draws a page no longer spells out a font or a colour.</p>
+
+<p>Themes are new in Papier 3.4.0.</p>
+
+<h2 id="a-first-themed-page">A first themed page</h2>
+<pre><code class="language-php">use Papier\PdfDocument;
+use Papier\Elements\{Rectangle, Table, Text};
+use Papier\Ui\Theme;
+
+$doc  = PdfDocument::create()->theme(Theme::default());
+$page = $doc->addPage();
+
+$page->add(
+    Text::write('Quarterly sales')->at(56, 780)->style('h1'),        // a text style
+    Rectangle::create(56, 640, 240, 90)->variant('card'),            // a box variant
+    Table::create(56, 600)->variant('striped')->setHeaderRows(1)     // a table variant
+        ->addRow(['Category', 'Q1'])
+        ->addRow(['Software', '120']),
+);
+
+$doc->save('sales.pdf');</code></pre>
+
+<p>No font was registered and no colour was given. The heading is written in the <code>h1</code> style of the theme, the rectangle is drawn as its <code>card</code> box — a background, a border, rounded corners and a shadow — and the table takes its fonts, its colours, its borders and its padding from the <code>striped</code> variant.</p>
+
+<p><img src="assets/themes.png" alt="The same page written with three themes: the default one and two read from a file." width="1800" height="525"></p>
+
+<p>The picture shows one page written three times by <code>examples/36_theme_files.php</code>. The code that draws the page is the same each time: only the theme the document is given changes.</p>
+
+<h2 id="three-rules">Three rules</h2>
+<p>Everything on this page follows from three rules.</p>
+<ul>
+  <li><strong>A number is a length in points, a string is a name of the theme.</strong> <code>radius(6)</code> is six points; <code>radius('md')</code> is the radius the theme calls <code>md</code>.</li>
+  <li><strong>A colour is a <code>Color</code>, a string such as <code>'#1d4ed8'</code> or <code>'#fff'</code>, or the name of a colour of the theme.</strong> In a variant, <code>'none'</code> stands for no colour at all.</li>
+  <li><strong>What an element is told explicitly always wins</strong> over the style or the variant it names, which wins over what the theme gives that kind of element by default.</li>
+</ul>
+
+<p>A theme is opt-in. A document that has none is written as before, and so is a document given <code>Theme::create()</code>, the empty theme.</p>
+
+<p>Some elements take something from the theme on their own, and some only when they say so:</p>
+<table>
+<thead><tr><th>Element</th><th>Without a name</th><th>Names</th></tr></thead>
+<tbody>
+<tr><td><code>Text</code>, <code>TextBox</code></td><td>The <code>body</code> text style</td><td><code>style('h1')</code></td></tr>
+<tr><td><code>Table</code></td><td>The <code>default</code> table variant</td><td><code>variant('striped')</code></td></tr>
+<tr><td>Form fields</td><td>The <code>default</code> field variant; a push button the <code>solid</code> button variant</td><td><code>variant('underline')</code></td></tr>
+<tr><td><code>Rectangle</code></td><td>Nothing</td><td><code>variant('card')</code>, and a name in <code>fill()</code>, <code>stroke()</code>, <code>radius()</code>, <code>shadow()</code></td></tr>
+<tr><td><code>Line</code></td><td>Nothing</td><td><code>variant('default')</code>, and a name in <code>color()</code></td></tr>
+<tr><td><code>Circle</code></td><td>Nothing</td><td>A name in <code>fill()</code> and <code>stroke()</code></td></tr>
+</tbody>
+</table>
+
+<h2 id="presets">The presets</h2>
+<p>Three themes ship with the library. <code>default</code> is complete; the two others say what they change.</p>
+<pre><code class="language-php">$theme = Theme::default();             // the same as Theme::preset('default')
+$theme = Theme::preset('slate');       // greys, square corners, no shadow
+$theme = Theme::preset('editorial');   // Times, a dark green accent, square corners, no shadow,
+                                       // table headers without a fill</code></pre>
+
+<p>Each call gives a theme of its own, free to be changed. These are the names the default theme defines:</p>
+<table>
+<thead><tr><th>Section</th><th>Names</th></tr></thead>
+<tbody>
+<tr><td>Colours</td><td><code>primary</code>, <code>ink</code>, <code>muted</code>, <code>line</code>, <code>subtle</code>, <code>surface</code>, <code>info</code>, <code>success</code>, <code>warning</code>, <code>danger</code></td></tr>
+<tr><td>Fonts</td><td><code>body</code> and <code>heading</code> (Helvetica), <code>mono</code> (Courier)</td></tr>
+<tr><td>Sizes</td><td><code>xs</code> 7.5, <code>sm</code> 9, <code>base</code> 10.5, <code>lg</code> 12, <code>xl</code> 15, <code>2xl</code> 19, <code>3xl</code> 26</td></tr>
+<tr><td>Spacing</td><td><code>xs</code> 4, <code>sm</code> 8, <code>md</code> 12, <code>lg</code> 18, <code>xl</code> 28, <code>2xl</code> 42</td></tr>
+<tr><td>Radii</td><td><code>none</code> 0, <code>sm</code> 2, <code>md</code> 4, <code>lg</code> 8</td></tr>
+<tr><td>Line widths</td><td><code>hairline</code> 0.25, <code>thin</code> 0.5, <code>base</code> 1, <code>thick</code> 2</td></tr>
+<tr><td>Shadows</td><td><code>sm</code>, <code>md</code></td></tr>
+<tr><td>Text styles</td><td><code>body</code>, <code>lead</code>, <code>small</code>, <code>strong</code>, <code>caption</code>, <code>label</code>, <code>code</code>, <code>h1</code>, <code>h2</code>, <code>h3</code></td></tr>
+<tr><td>Table variants</td><td><code>default</code>, <code>striped</code></td></tr>
+<tr><td>Field variants</td><td><code>default</code>, <code>underline</code></td></tr>
+<tr><td>Button variants</td><td><code>solid</code>, <code>outline</code></td></tr>
+<tr><td>Box variants</td><td><code>default</code>, <code>card</code>, <code>panel</code></td></tr>
+<tr><td>Rule variants</td><td><code>default</code></td></tr>
+</tbody>
+</table>
+<p>All lengths are in points. <code>json_encode(Theme::default()->toArray())</code> prints every value; example 36 writes that file out.</p>
+
+<h2 id="text-styles">Text styles</h2>
+<p>A text style is a font, a weight, a size, a line height, a colour and an alignment under one name. <code>Text</code> and <code>TextBox</code> name one with <code>style()</code>; one that names none is written in the <code>body</code> style.</p>
+<pre><code class="language-php">use Papier\Elements\TextBox;
+
+$page->add(
+    Text::write('Invoice')->at(56, 520)->style('label'),
+    Text::write('No. 2027-0042')->at(56, 500)->style('h3'),
+    TextBox::write('Payment by bank transfer within thirty days of the date of the invoice.')
+        ->at(56, 480)->size(240)->style('small'),
+    Text::write('Written in the body style: it names none.')->at(56, 440),
+);</code></pre>
+
+<p>The font of a style is registered with the document the first time an element asks for it: there is no <code>addFont()</code> to call. A <code>TextBox</code> also takes its line height and its alignment from the style, and breaks its lines with the real widths of that font.</p>
+
+<p>What <code>font()</code> and <code>color()</code> set wins over the style — and for a <code>TextBox</code>, <code>lineHeight()</code> and <code>align()</code> as well:</p>
+<pre><code class="language-php">$page->add(
+    Text::write('3 855,88 €')->at(56, 400)->style('h1')->color('primary'),   // the h1 style, in another colour
+    TextBox::write('Centred.')->at(56, 370)->size(240)->style('small')->align('center'),
+);</code></pre>
+
+<p>What a text does not set still comes from its style. On a themed document, a text that is given a font and no colour is drawn in the colour of its style &mdash; of <code>body</code>, when it names none.</p>
+
+<h3 id="defining-a-style">Defining a style</h3>
+<p><code>text()</code> defines a style, or adds to one that exists: only the arguments that are given change. <code>extends</code> starts a style from another one.</p>
+<pre><code class="language-php">$theme = Theme::default()
+    ->text('h1', size: 22)                                  // the h1 of the theme, smaller
+    ->text('amount', extends: 'h1', color: 'primary')       // a style of your own
+    ->text('kicker', extends: 'caption', weight: 'bold', uppercase: true, tracking: 0.6);</code></pre>
+
+<table>
+<thead><tr><th>Setting</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td><code>font</code></td><td>The role of a font family of the theme: <code>body</code>, <code>heading</code>, <code>mono</code>, or one of your own</td></tr>
+<tr><td><code>weight</code>, <code>italic</code></td><td><code>'normal'</code> or <code>'bold'</code>; <code>true</code> for the slanted face</td></tr>
+<tr><td><code>size</code></td><td>Points, or the name of a size</td></tr>
+<tr><td><code>lineHeight</code></td><td>A multiple of the font size</td></tr>
+<tr><td><code>color</code></td><td>A colour</td></tr>
+<tr><td><code>align</code></td><td><code>'left'</code>, <code>'center'</code> or <code>'right'</code> — read by <code>TextBox</code></td></tr>
+<tr><td><code>tracking</code></td><td>Space added after each character, in points</td></tr>
+<tr><td><code>uppercase</code></td><td><code>true</code> to write the text in capitals</td></tr>
+<tr><td><code>spaceBefore</code>, <code>spaceAfter</code></td><td>Points, or the name of a spacing. No element of the library reads them yet: see <a href="#not-yet">below</a></td></tr>
+<tr><td><code>extends</code></td><td>The name of the style to start from</td></tr>
+</tbody>
+</table>
+<p>A setting that neither the style nor the styles it extends give has a plain value: the <code>body</code> font, regular, 12 points, a line height of 1.2, black, aligned left.</p>
+<p>A style that says <code>uppercase</code> writes the capitals in the file: text copied or extracted from the PDF comes back in capitals. <code>tracking</code> and <code>uppercase</code> always come from the style, even for a text that was given its own font.</p>
+
+<h3 id="font-families">Font families</h3>
+<p>A style names a role, and the theme gives each role a family of four faces — regular, bold, italic, bold italic. Changing the font of a whole document is one call.</p>
+<pre><code class="language-php">use Papier\Ui\FontFamily;
+
+$theme = Theme::default()
+    ->font('heading', FontFamily::standard('Times'))       // Helvetica, Times or Courier
+    ->font('body', FontFamily::files(
+        regular: __DIR__ . '/Lato-Regular.ttf',
+        // bold: …, italic: …, boldItalic: …
+    ));</code></pre>
+<p>Only the faces that are used are registered, each one once. A face that is not given falls back on the regular one, so a family made of one file writes its bold texts in that file. Font files are subset by default; pass <code>subset: false</code> to embed them whole.</p>
+<p>A role the theme gives no family to falls back: <code>heading</code> on <code>body</code>, <code>body</code> on Helvetica, <code>mono</code> on Courier. Any other role has to be given one.</p>
+<div class="note">
+<p>The fonts of a theme are embedded as <code>addFont()</code> embeds them: as simple fonts, limited to the WinAnsi characters. For Cyrillic, Greek or CJK text, register a font with <code>addUnicodeFont()</code> and give it to the element with <code>font()</code> — an explicit font wins over the style. See <a href="text.html#unicode-fonts">Full Unicode and CJK</a>.</p>
+</div>
+
+<h2 id="boxes-and-rules">Boxes, rules and shadows</h2>
+<p>A <code>Rectangle</code> is drawn as a box of the theme with <code>variant()</code>, and a <code>Line</code> as one of its rules. Neither takes anything from the theme without being asked.</p>
+<pre><code class="language-php">use Papier\Elements\Line;
+
+$page->add(
+    Rectangle::create(320, 640, 219, 90)->variant('panel'),
+    Rectangle::create(320, 520, 219, 90)->variant('card')->radius(0),    // the card, with square corners
+    Line::between(56, 340, 539, 340)->variant('default'),
+);</code></pre>
+
+<p>A name of the theme also goes wherever a value would: a colour, a radius, a shadow.</p>
+<pre><code class="language-php">use Papier\Elements\Circle;
+
+$page->add(
+    Rectangle::create(56, 240, 120, 60)->fill('subtle')->stroke('line', 0.5)->radius('lg')->shadow('md'),
+    Circle::create(230, 270, 24)->fill('primary'),
+    Line::between(56, 220, 539, 220)->color('muted'),
+);</code></pre>
+
+<h3 id="rounded-corners-and-shadows">Rounded corners and shadows without a theme</h3>
+<p><code>radius()</code> and <code>shadow()</code> do not need a theme: a number of points and a <code>Shadow</code> work on any document. So does a colour written as a string, in every colour setter of these elements.</p>
+<pre><code class="language-php">use Papier\Elements\Color;
+use Papier\Ui\Shadow;
+
+$plain = PdfDocument::create();
+$plain->addPage()->add(
+    Rectangle::create(72, 640, 220, 96)
+        ->fill('#ffffff')
+        ->radius(6)
+        ->shadow(Shadow::soft(dy: 2, blur: 6, color: Color::black())),
+);</code></pre>
+
+<p>PDF has no blur. A sharp shadow is one translucent copy of the shape, shifted; a soft one is a stack of such copies, from a little smaller than the shape to a little larger, so that the shadow fades out in steps.</p>
+<pre><code class="language-php">Shadow::layer(dx: 3, dy: 3, color: 'primary', opacity: 1.0);   // one sharp layer
+Shadow::soft(dy: 3, blur: 8, opacity: 0.14);                    // a soft shadow
+Shadow::soft(dy: 1, blur: 2)->plus(Shadow::soft(dy: 6, blur: 14, opacity: 0.1));
+
+$theme->shadow('lifted', Shadow::soft(dy: 6, blur: 14, opacity: 0.18));   // named, for ->shadow('lifted')</code></pre>
+<p>The colour of a shadow is <code>'ink'</code> unless it is given another: a name of the theme. On a document without a theme, give the shadow a <code>Color</code> or a <code>'#rrggbb'</code> string, as above.</p>
+<div class="warn">
+<p>A shadow is drawn with transparency. PDF/A-1 allows none, and the elements do not look at the conformance level of the document: leave shadows out of a PDF/A-1 file.</p>
+</div>
+
+<h2 id="tables">Tables</h2>
+<p>A table takes the <code>default</code> table variant on its own, and another one with <code>variant()</code>. The variant gives the fonts and the colours of the header, the body and the footer rows, the borders and the padding; the table is still told its columns and which rows are its header and its totals.</p>
+<pre><code class="language-php">use Papier\Elements\TableCell;
+
+$table = Table::create(56, 200)
+    ->setColumnWidths(253, 90, 90)
+    ->setHeaderRows(1)
+    ->setFooterRows(1)
+    ->setTextAlign('right')
+    ->variant('striped');
+
+$table->addRow([TableCell::make('Description')->align('left'), 'Qty', 'Amount']);
+$table->addRow([TableCell::make('Website design')->align('left'), '5', '€2,400.00']);
+$table->addRow([TableCell::make('Total')->colspan(2), '€2,400.00']);
+
+$page->add($table);</code></pre>
+
+<p>Every setter of <code>Table</code> wins over the variant, and the colour setters of <code>Table</code> and <code>TableCell</code> take the names of the theme:</p>
+<pre><code class="language-php">$table->setHeaderBg('ink')->setBorder('primary', 1);
+TableCell::make('Overdue')->color('danger')->bg('subtle');</code></pre>
+
+<p>A variant is defined with <code>table()</code>. Without a first argument the call changes the <code>default</code> variant, that is the look of every table that names none.</p>
+<pre><code class="language-php">$theme = Theme::default()
+    ->table(footerText: 'strong', footerBg: 'subtle')                       // every table
+    ->table('ledger', extends: 'default', headerBg: 'none', headerColor: 'ink',
+            innerBorderWidth: 0, altRowBg: 'subtle');                       // ->variant('ledger')</code></pre>
+
+<table>
+<thead><tr><th>Setting</th><th>Gives</th></tr></thead>
+<tbody>
+<tr><td><code>text</code>, <code>headerText</code>, <code>footerText</code></td><td>The text style of the body, header and footer rows: font, size, colour</td></tr>
+<tr><td><code>headerBg</code>, <code>headerColor</code></td><td>Background of the header rows, and the colour of their text in place of that of the style</td></tr>
+<tr><td><code>footerBg</code></td><td>Background of the footer rows</td></tr>
+<tr><td><code>rowBg</code>, <code>altRowBg</code></td><td>Background of the body rows, and of every other one</td></tr>
+<tr><td><code>border</code>, <code>borderWidth</code></td><td>The frame around the table; a width of 0 removes it</td></tr>
+<tr><td><code>innerBorder</code>, <code>innerBorderWidth</code></td><td>The lines between cells; a width of 0 removes them</td></tr>
+<tr><td><code>paddingX</code>, <code>paddingY</code></td><td>Cell padding: points, or the name of a spacing</td></tr>
+</tbody>
+</table>
+<p>The header of the default theme is written in the <code>label</code> style: in capitals, with a little space between the letters. That comes from the style, and holds even for a header whose font was set with <code>setHeaderFont()</code>.</p>
+
+<h2 id="form-fields">Form fields</h2>
+<p>A form field takes its look from the theme as it is added to a page with <code>addFormField()</code>: its background, the colour, the width and the style of its border, and the font, the size and the colour of its text. Each is taken only when the field was not given its own. The field is then written with its <a href="forms.html#appearance-streams">appearance stream</a>, so a viewer shows what the theme describes.</p>
+<pre><code class="language-php">use Papier\AcroForm\{CheckBoxField, PushButtonField, TextField};
+
+$form = $doc->form();      // the form of the document, created on the first call
+
+$name  = (new TextField('name'))->setRect(56, 150, 296, 172);
+$code  = (new TextField('code'))->setRect(56, 120, 176, 142)->variant('underline');
+$terms = (new CheckBoxField('terms'))->setRect(56, 96, 70, 110);
+$send  = (new PushButtonField('send'))->setRect(56, 60, 136, 84)->setCaption('Send');
+$reset = (new PushButtonField('reset'))->setRect(146, 60, 226, 84)->setCaption('Reset')->variant('outline');
+
+foreach ([$name, $code, $terms, $send, $reset] as $field) {
+    $form->addField($field);
+    $page->addFormField($field);   // the field takes its look from the theme here
+}</code></pre>
+
+<ul>
+  <li>A text field, a combo box and a list box read the <strong>field</strong> variants of the theme.</li>
+  <li>A push button reads its <strong>button</strong> variants: <code>solid</code> unless it names another.</li>
+  <li>A check box and a radio button read the field variants, and take the colour of their mark from the <code>check</code> setting.</li>
+</ul>
+
+<p>What a field is given itself wins: <code>setBackgroundColor()</code>, <code>setBorderColor()</code>, <code>setBorderStyle()</code> and <code>setDefaultAppearance()</code>. The two colour setters take a name of the theme or a <code>'#rrggbb'</code> string as well as a <code>Color</code>. <code>variant()</code> may be called before or after the field is placed.</p>
+<pre><code class="language-php">$email = (new TextField('email'))
+    ->setRect(320, 150, 539, 172)
+    ->setBorderColor('primary')      // told explicitly: it wins over the variant
+    ->setBorderStyle(2);
+$form->addField($email);
+$page->addFormField($email);
+
+$theme = Theme::default()
+    ->field('filled', extends: 'default', background: 'subtle', border: 'none')
+    ->button('quiet', extends: 'outline', color: 'muted', border: 'line');</code></pre>
+
+<table>
+<thead><tr><th>Setting</th><th>Gives</th></tr></thead>
+<tbody>
+<tr><td><code>field</code>: <code>background</code>, <code>border</code></td><td>The background and the border colour of the field</td></tr>
+<tr><td><code>field</code>: <code>borderWidth</code>, <code>borderStyle</code></td><td>The border: its width, and <code>'solid'</code>, <code>'dashed'</code> or <code>'underline'</code></td></tr>
+<tr><td><code>field</code>: <code>text</code></td><td>The text style of the value: font, size, colour</td></tr>
+<tr><td><code>field</code>: <code>check</code></td><td>The colour of the mark of a check box or a radio button</td></tr>
+<tr><td><code>button</code>: <code>background</code>, <code>border</code>, <code>color</code>, <code>text</code></td><td>The background, the border, the colour and the text style of the caption</td></tr>
+</tbody>
+</table>
+
+<div class="warn">
+<p><strong>Give the border of a field a whole number of points.</strong> Once the reader types in a field, the viewer draws the field itself and no longer shows the appearance stream of the file. In the PDF viewer of Chromium 156, a text field that had been typed in lost a solid border of 0.5 or 0.75 point, and a border of 1.5 points came back one point wide; borders of 1 and 2 points were kept. The presets give fields a border of one point for that reason.</p>
+</div>
+
+<p>The text style a theme gives a field is written on the field itself, so it takes the place of the default appearance of the form (<code>AcroForm::setDefaultAppearance()</code>), which only a field without one of its own inherits. The other settings of a field or of a button variant — <code>radius</code>, <code>height</code>, <code>paddingX</code>, <code>paddingY</code>, <code>label</code>, <code>help</code> — change nothing in a field today: see <a href="#not-yet">below</a>.</p>
+
+<h2 id="a-theme-of-your-own">A theme of your own</h2>
+<p>A theme is usually a preset with a few values changed. Each method adds to what the theme already says and returns the theme, so the calls chain.</p>
+<pre><code class="language-php">$theme = Theme::default()
+    ->colors(['primary' => '#0f766e', 'subtle' => '#f0fdfa'])
+    ->color('brand', 'primary')                     // a name for another name
+    ->sizes(['base' => 11, '4xl' => 34])
+    ->spacing(['md' => 14])
+    ->radii(['sm' => 3, 'md' => 6, 'lg' => 12])
+    ->borders(['thin' => 0.75])
+    ->text('h1', size: '4xl')
+    ->box('total', extends: 'card', border: 'brand', borderWidth: 'base')
+    ->rule('dotted', color: 'muted', width: 'thin', dash: [1, 2]);
+
+$doc->theme($theme);</code></pre>
+
+<div class="note">
+<p>These methods change the theme they are called on. To keep a house theme and derive others from it, use <code>extend()</code>, which leaves the theme as it is and returns a new one.</p>
+</div>
+
+<pre><code class="language-php">$house  = Theme::default()->table(footerText: 'strong', footerBg: 'subtle');
+
+$client = $house->extend([
+    'colors' => ['primary' => '#9d174d', 'subtle' => '#fdf2f8'],
+    'radii'  => ['sm' => 4, 'md' => 8, 'lg' => 14],
+    'text'   => ['h1' => ['size' => 24]],
+]);
+
+$serif = $house->extend(Theme::preset('editorial'));   // another theme on top of this one</code></pre>
+<p>Values of the same name are replaced; a style or a variant of the same name keeps the settings the overrides do not mention.</p>
+
+<p><code>Theme::create()</code> gives an empty theme, for one written from nothing. It then holds only what it is given: a text that names no style is written as without a theme until the theme has a <code>body</code> style, and a table until it has a <code>default</code> variant. Example 38 builds one.</p>
+
+<h2 id="themes-as-data">Themes as data</h2>
+<p>A theme is data. It is read from an array or from a file, and written back as an array.</p>
+<pre><code class="language-php">$theme = Theme::fromArray([
+    'colors' => ['primary' => '#0b5cab'],
+    'text'   => ['body' => ['font' => 'body', 'size' => 10.5, 'color' => 'primary']],
+]);
+
+$data  = Theme::default()->toArray();                    // plain data, ready for json_encode()
+$again = Theme::fromArray($data);                        // the same theme</code></pre>
+
+<p><code>Theme::fromFile()</code> reads a <code>.json</code> file, or a <code>.php</code> file that returns an array. A theme file usually holds only what it changes, and goes on top of a complete theme:</p>
+<pre><code class="language-php">$theme = Theme::default()->extend(Theme::fromFile(__DIR__ . '/themes/harbour.json'));</code></pre>
+<p>The relative paths of font files are read from the directory of the theme file, so a theme and its fonts travel together. A PHP theme file may hold what JSON cannot — a <code>Color</code>, a <code>FontFamily</code>, a <code>Shadow</code>, a computed value.</p>
+<div class="warn">
+<p><code>Theme::fromFile()</code> runs a <code>.php</code> file to read it. Read only PHP theme files you trust; take a <code>.json</code> file from anyone else.</p>
+</div>
+
+<p>The sections of the array are those of the theme: <code>colors</code>, <code>fonts</code>, <code>sizes</code>, <code>spacing</code>, <code>radii</code>, <code>borders</code>, <code>shadows</code>, <code>text</code>, <code>table</code>, <code>field</code>, <code>button</code>, <code>box</code>, <code>rule</code>, and the ones kept for later, <code>page</code>, <code>formats</code>, <code>link</code>, <code>header</code>, <code>footer</code> and <code>components</code>. A section or a setting a theme does not have is refused when the theme is read, with the names it does have; so is a value of the wrong kind, such as a word where a number of points is expected.</p>
+
+<h2 id="several-themes">When the theme applies</h2>
+<p>An element is drawn when it is added to its page, with the theme in force at that moment. What is already on a page keeps the look it was given, and a document may change its theme on the way.</p>
+<pre><code class="language-php">$doc->theme(Theme::default());
+$doc->addPage()->add(Text::write('Written with the default theme')->at(56, 780)->style('h2'));
+
+$doc->theme(Theme::preset('editorial'));
+$doc->addPage()->add(Text::write('Written with the editorial one')->at(56, 780)->style('h2'));</code></pre>
+
+<p>A <a href="documents.html#headers-and-footers">running header or footer</a> is drawn when the document is written, on every page: it takes the theme in force then, that is the last one the document was given.</p>
+
+<h2 id="wrong-names">When a name is wrong</h2>
+<p>A name the theme does not define is refused when the element is added to its page, with the list of the names the theme defines and, when one is close, the name that was probably meant:</p>
+<pre><code class="language-php">try {
+    $page->add(Text::write('Sales')->at(56, 30)->style('heading'));
+} catch (\InvalidArgumentException $e) {
+    echo $e->getMessage();
+    // Unknown text style "heading". Defined: body, lead, small, strong, caption, label, code, h1, h2, h3.
+}
+
+try {
+    $page->add(Rectangle::create(56, 20, 40, 8)->fill('primry'));
+} catch (\InvalidArgumentException $e) {
+    echo $e->getMessage();
+    // Unknown colour "primry". Did you mean "primary"? Defined: primary, ink, muted, line, subtle, …
+}</code></pre>
+
+<p>A name used on a document that has no theme is refused in the same place, with a <code>LogicException</code> that says so. A form field reports both when it is added to its page — or at the call itself, for a field that is already on one.</p>
+<div class="note">
+<p>A theme is not checked as a whole when it is built. A variant that names a colour or a text style the theme does not have is reported when an element first needs it.</p>
+</div>
+
+<h2 id="your-own-elements">Elements of your own</h2>
+<p>The elements of the library read the theme through one interface, <code>Papier\Elements\Themable</code>, and an element of your own does the same. When the document has a theme, the page hands the element a context just before it calls <code>render()</code>. Without a theme <code>applyTheme()</code> is never called.</p>
+<pre><code class="language-php">use Papier\Content\ContentStream;
+use Papier\Elements\{Element, Themable};
+use Papier\Structure\PdfResources;
+use Papier\Ui\Layout\Context;
+
+final class Badge implements Element, Themable
+{
+    private ?Context $context = null;
+
+    public function __construct(private string $text, private float $x, private float $y)
+    {
+    }
+
+    public function applyTheme(Context $context): void
+    {
+        $this->context = $context;      // good for the render() call that follows
+    }
+
+    public function render(ContentStream $cs, PdfResources $resources): void
+    {
+        $context = $this->context ?? throw new \LogicException('A Badge needs a theme.');
+        $this->context = null;
+
+        $style = $context->style('label');
+        $width = $context->textWidth($this->text, $style) + 2 * $context->space('sm');
+
+        $parts = [
+            Rectangle::create($this->x, $this->y, $width, 16)->fill('primary')->radius(8),
+            Text::write($this->text)->at($this->x + $context->space('sm'), $this->y + 5)
+                ->style('label')->color('surface'),
+        ];
+        foreach ($parts as $part) {
+            $part->applyTheme($context);      // hand the context on
+            $part->render($cs, $resources);
+        }
+    }
+}
+
+$page->add(new Badge('New', 320, 300));</code></pre>
+
+<p>The context gives the value behind a name, and measures text with the font of a style:</p>
+<table>
+<thead><tr><th>Method</th><th>Gives</th></tr></thead>
+<tbody>
+<tr><td><code>color($color)</code>, <code>paint($color)</code></td><td>A <code>Color</code>; <code>paint()</code> gives <code>null</code> for <code>null</code> and <code>'none'</code></td></tr>
+<tr><td><code>size()</code>, <code>space()</code>, <code>radius()</code>, <code>border()</code></td><td>A length in points, from a number or from the name of a step of that scale</td></tr>
+<tr><td><code>shadow($shadow)</code></td><td>A <code>Shadow</code>, from its name or from the shadow itself</td></tr>
+<tr><td><code>style($name)</code></td><td>A <code>TextStyle</code>: <code>font</code>, <code>weight</code>, <code>italic</code>, <code>size</code>, <code>lineHeight</code>, <code>color</code>, <code>align</code>, <code>spaceBefore</code>, <code>spaceAfter</code>, <code>tracking</code>, <code>uppercase</code></td></tr>
+<tr><td><code>variant($section, $name = null)</code></td><td>The settings of a variant of <code>table</code>, <code>field</code>, <code>button</code>, <code>box</code> or <code>rule</code>, names left as they are</td></tr>
+<tr><td><code>fontName($style)</code>, <code>font($style)</code></td><td>The resource name of the font of a style, registered on first use, and the font that measures it</td></tr>
+<tr><td><code>textWidth($text, $style)</code></td><td>The width of a text on one line, as the style writes it</td></tr>
+<tr><td><code>lineHeight($style)</code>, <code>textHeight($text, $style, $width)</code></td><td>The height of one line, and of a text set on a width</td></tr>
+<tr><td><code>wrap($text, $style, $width)</code></td><td>The lines of a text that fit a width</td></tr>
+<tr><td><code>theme()</code>, <code>document()</code>, <code>pageNumber()</code></td><td>The theme in force, the document, and the number of the page being drawn</td></tr>
+</tbody>
+</table>
+<p>Measuring a text registers the font of its style with the document, even when nothing is then written in that font.</p>
+<p>Example 38 writes two such elements in full: a badge as wide as its word, and a callout as tall as its paragraph.</p>
+
+<h2 id="not-yet">What a theme does not do yet</h2>
+<p>The theme described here gives a look to the elements that exist. It does not place them: positions are still given in points, element by element. Some settings are kept in a theme for what is to come and are read by no element of the library today:</p>
+<ul>
+  <li>the sections <code>page</code>, <code>formats</code>, <code>link</code>, <code>header</code>, <code>footer</code> and <code>components</code>;</li>
+  <li><code>spaceBefore</code> and <code>spaceAfter</code> of a text style, and <code>padding</code> of a box variant;</li>
+  <li><code>radius</code>, <code>height</code>, <code>paddingX</code>, <code>label</code> and <code>help</code> of a field variant, and <code>radius</code>, <code>paddingX</code> and <code>paddingY</code> of a button variant.</li>
+</ul>
+<p>They are stored, checked and written back by <code>toArray()</code>. The settings of a variant and of a text style reach an element of your own through the context, as the <code>padding</code> of a box does in example 38.</p>
+
+<h2 id="method-reference">Method reference</h2>
+
+<h3 id="theme-methods">Theme</h3>
+<table>
+<thead><tr><th>Method</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><code>Theme::default()</code>, <code>Theme::preset($name)</code></td><td>A theme that ships with the library: <code>default</code>, <code>slate</code>, <code>editorial</code></td></tr>
+<tr><td><code>Theme::create()</code></td><td>An empty theme</td></tr>
+<tr><td><code>Theme::fromArray($tokens)</code>, <code>Theme::fromFile($path)</code></td><td>A theme read from an array, a JSON file or a PHP file</td></tr>
+<tr><td><code>toArray()</code></td><td>The theme as plain data</td></tr>
+<tr><td><code>extend($overrides)</code></td><td>A new theme: this one with another theme, or an array, on top</td></tr>
+<tr><td><code>color($name, $value)</code>, <code>colors($colors)</code></td><td>Name one colour, or several</td></tr>
+<tr><td><code>font($role, FontFamily $family)</code></td><td>Give a font family to a role</td></tr>
+<tr><td><code>sizes()</code>, <code>spacing()</code>, <code>radii()</code>, <code>borders()</code></td><td>The scales: name =&gt; points</td></tr>
+<tr><td><code>shadow($name, Shadow $shadow)</code></td><td>Name a shadow</td></tr>
+<tr><td><code>text($name, …)</code></td><td>Define a text style, or add to one</td></tr>
+<tr><td><code>table($variant = 'default', …)</code></td><td>The look of tables</td></tr>
+<tr><td><code>field($variant = 'default', …)</code>, <code>button($variant = 'solid', …)</code></td><td>The look of form fields and of push buttons</td></tr>
+<tr><td><code>box($variant = 'default', …)</code>, <code>rule($variant = 'default', …)</code></td><td>The look of boxes and of rules</td></tr>
+</tbody>
+</table>
+
+<h3 id="element-methods">Documents and elements</h3>
+<table>
+<thead><tr><th>Method</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><code>PdfDocument::theme(Theme $theme)</code>, <code>getTheme()</code></td><td>Put a theme on the document; the theme in force, or <code>null</code></td></tr>
+<tr><td><code>PdfDocument::form()</code></td><td>The form of the document, created on the first call</td></tr>
+<tr><td><code>Text::style($name)</code>, <code>TextBox::style($name)</code></td><td>Write the text in a text style</td></tr>
+<tr><td><code>Rectangle::variant($name)</code></td><td>Draw the rectangle as a box of the theme</td></tr>
+<tr><td><code>Rectangle::radius($radius)</code>, <code>Rectangle::shadow($shadow)</code></td><td>Round the corners; cast a shadow</td></tr>
+<tr><td><code>Line::variant($name)</code></td><td>Draw the line as a rule of the theme</td></tr>
+<tr><td><code>Table::variant($name)</code></td><td>Draw the table as a table variant</td></tr>
+<tr><td><code>FormField::variant($name)</code></td><td>Give a field the look of a field variant, a push button that of a button variant</td></tr>
+</tbody>
+</table>
+
+<h2 id="examples">Examples</h2>
+<table>
+<thead><tr><th>File</th><th>Demonstrates</th></tr></thead>
+<tbody>
+<tr><td><code>34_theme.php</code></td><td>One page drawn under three themes: text styles, boxes, a table, form fields and values by name.</td></tr>
+<tr><td><code>35_themed_invoice.php</code></td><td>A complete invoice in which no font, colour or size is spelled out.</td></tr>
+<tr><td><code>36_theme_files.php</code></td><td>Themes kept in a JSON and in a PHP file, put on top of the default one, and a theme written out.</td></tr>
+<tr><td><code>37_themed_form.php</code></td><td>A form whose fields and buttons take their look from the theme, with variants of its own.</td></tr>
+<tr><td><code>38_themable_element.php</code></td><td>Two elements written in the example that read the theme, and a theme written from nothing.</td></tr>
+</tbody>
+</table>

@@ -6,6 +6,8 @@ namespace Papier\Elements;
 
 use Papier\Content\ContentStream;
 use Papier\Structure\PdfResources;
+use Papier\Ui\Layout\Context;
+use Papier\Ui\Theme;
 
 /**
  * Straight line segment element.
@@ -23,15 +25,32 @@ use Papier\Structure\PdfResources;
  *       ->width(1.5);
  *
  * Coordinates are in user-space points (lower-left origin).
+ *
+ * When the document has a theme ({@see \Papier\PdfDocument::theme()}),
+ * {@see self::variant()} gives the line the colour, the width and the dash
+ * pattern of a rule of the theme:
+ *
+ *   Line::between(72, 700, 523, 700)->variant('default');
  */
-final class Line implements Element
+final class Line implements Element, Themable
 {
-    private float  $x2        = 0;
-    private float  $y2        = 0;
-    private Color  $color;
-    private float  $lineWidth = 1.0;
-    private array  $dash      = [];
-    private float  $opacity   = 1.0;
+    private float        $x2        = 0;
+    private float        $y2        = 0;
+    private Color|string $color;
+    private float        $lineWidth = 1.0;
+    private array        $dash      = [];
+    private float        $opacity   = 1.0;
+
+    /** Which of color(), width() and dash() were called: what they set is not the theme's to change. */
+    private bool $colorSet = false;
+    private bool $widthSet = false;
+    private bool $dashSet  = false;
+
+    /** Name of the rule variant asked for with variant(). */
+    private ?string $variant = null;
+
+    /** The theme to draw the next render() with: set by applyTheme(), used once. */
+    private ?Context $theme = null;
 
     private function __construct(private readonly float $x1, private readonly float $y1)
     {
@@ -82,11 +101,28 @@ final class Line implements Element
     /**
      * Set the stroke colour.
      *
-     * @param Color $color  Stroke colour.
+     * @param Color|string $color  Stroke colour: a {@see Color}, `'#rrggbb'`, or
+     *                             the name of a colour of the document's theme.
      */
-    public function color(Color $color): self
+    public function color(Color|string $color): self
     {
-        $this->color = $color;
+        $this->color    = $color;
+        $this->colorSet = true;
+        return $this;
+    }
+
+    /**
+     * Draw the line as a rule of the document's theme: its colour, its width
+     * and its dash pattern.  What `color()`, `width()` and `dash()` set wins
+     * over the variant.
+     *
+     * The document needs a theme by the time the element is added to its page.
+     *
+     * @param string $name  Name of a rule variant of the theme (e.g. `'default'`).
+     */
+    public function variant(string $name): self
+    {
+        $this->variant = $name;
         return $this;
     }
 
@@ -98,6 +134,7 @@ final class Line implements Element
     public function width(float $w): self
     {
         $this->lineWidth = $w;
+        $this->widthSet  = true;
         return $this;
     }
 
@@ -110,7 +147,8 @@ final class Line implements Element
      */
     public function dash(array $pattern): self
     {
-        $this->dash = $pattern;
+        $this->dash    = $pattern;
+        $this->dashSet = true;
         return $this;
     }
 
@@ -125,18 +163,57 @@ final class Line implements Element
         return $this;
     }
 
+    public function applyTheme(Context $context): void
+    {
+        $this->theme = $context;
+    }
+
     public function render(ContentStream $cs, PdfResources $resources): void
     {
+        $context     = $this->theme;
+        $this->theme = null;
+        if ($context !== null) {
+            $this->themed($context)->render($cs, $resources);
+            return;
+        }
+
+        if ($this->variant !== null) {
+            Theme::needed('rule variant', $this->variant);
+        }
         $cs->save();
         if ($this->opacity < 1.0) {
             Text::registerOpacity($this->opacity, $cs, $resources);
         }
-        $this->color->applyStroke($cs);
+        ($this->color instanceof Color ? $this->color : Theme::plainColor($this->color))->applyStroke($cs);
         $cs->setLineWidth($this->lineWidth);
         if (!empty($this->dash)) {
             $cs->setDash($this->dash);
         }
         $cs->drawLine($this->x1, $this->y1, $this->x2, $this->y2);
         $cs->restore();
+    }
+
+    /**
+     * This line with what the theme gives it: a copy in which every name is
+     * replaced by its value, so that the element itself stays as it was set.
+     */
+    private function themed(Context $context): self
+    {
+        $copy = clone $this;
+        if ($this->variant !== null) {
+            $rule = $context->variant('rule', $this->variant);
+            if (!$this->colorSet && isset($rule['color'])) {
+                $copy->color = $rule['color'];
+            }
+            if (!$this->widthSet && isset($rule['width'])) {
+                $copy->lineWidth = $context->border($rule['width']);
+            }
+            if (!$this->dashSet && isset($rule['dash'])) {
+                $copy->dash = $rule['dash'];
+            }
+        }
+        $copy->variant = null;
+        $copy->color   = $context->color($copy->color);
+        return $copy;
     }
 }

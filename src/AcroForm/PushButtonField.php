@@ -52,6 +52,9 @@ final class PushButtonField extends FormField
     /** Without the Pushbutton bit the field is a check box. */
     protected function kindFlags(): int { return self::FLAG_PUSH_BUTTON; }
 
+    /** A push button reads the buttons of a theme, not its fields. */
+    protected function themeKind(): string { return 'button'; }
+
     /**
      * Set the caption shown on the button (`/MK /CA`).
      *

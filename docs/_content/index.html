@@ -39,6 +39,10 @@ $doc->save('hello.pdf');</code></pre>
 
 <div class="feature-grid">
   <div class="feature">
+    <h3>Themes</h3>
+    <p>One look for a whole document: named colours, fonts, sizes and shadows, text styles, and variants for tables, boxes and form fields. Three presets, and themes read from JSON or PHP files.</p>
+  </div>
+  <div class="feature">
     <h3>Documents &amp; pages</h3>
     <p>Metadata (Info + XMP), viewer preferences, page labels, named destinations, rotation, and page operations: merge, split, N-up, import.</p>
   </div>
@@ -83,6 +87,9 @@ $doc->save('hello.pdf');</code></pre>
 <h3 id="two-levels-of-api">Two levels of API</h3>
 <p>The element API — <code>Text</code>, <code>TextBox</code>, <code>Image</code>, <code>Table</code>, <code>Rectangle</code>, <code>Circle</code>, <code>Line</code> — is fluent and immediate. Underneath it, <code>ContentStream</code> exposes the PDF operators themselves (<code>re</code>, <code>m</code>, <code>l</code>, <code>c</code>, <code>Tf</code>, <code>Tj</code>, …). You start high and drop down only where you need to, in the same document.</p>
 
+<h3 id="one-look">One look for a whole document</h3>
+<p>A <a href="themes.html">theme</a> names the colours, the fonts, the sizes and the shadows of a document once. A text then names a style and a table, a box or a form field a variant — <code>-&gt;style('h1')</code>, <code>-&gt;variant('card')</code> — and the code that draws a page no longer spells out a font or a colour. The same script writes another look by being given another theme, which can be read from a JSON file. A theme is opt-in: a document without one is written as before.</p>
+
 <h3 id="type-safe">Type-safe since 3.0</h3>
 <p>Stringly-typed options were replaced by enums and fluent builders in version 3.0. Conformance levels, page rules, encryption algorithms and viewer preferences are now discoverable through IDE autocompletion, and an invalid value is a type error rather than a silently wrong PDF. See the <a href="changelog.html">changelog</a> for the migration notes.</p>
 
@@ -103,7 +110,8 @@ $doc->save('hello.pdf');</code></pre>
   <li><a href="installation.html">Installation</a> — Composer setup and extension checks.</li>
   <li><a href="quickstart.html">Quick start</a> — build a real document in a few minutes.</li>
   <li><a href="documents.html">Documents &amp; pages</a> — the core model everything else builds on.</li>
-  <li><a href="examples.html">Examples</a> — 34 runnable scripts covering every feature area.</li>
+  <li><a href="themes.html">Themes</a> — one look for a whole document, from text styles to form fields.</li>
+  <li><a href="examples.html">Examples</a> — 39 runnable scripts covering every feature area.</li>
 </ul>
 
 <h2 id="licence">Licence</h2>

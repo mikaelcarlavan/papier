@@ -6,6 +6,8 @@ namespace Papier\AcroForm;
 
 use Papier\Elements\Color;
 use Papier\Objects\{PdfArray, PdfBoolean, PdfDictionary, PdfInteger, PdfName, PdfObject, PdfReal, PdfString};
+use Papier\Ui\Layout\Context;
+use Papier\Ui\Theme;
 
 /**
  * Abstract base class for all AcroForm field types (ISO 32000-1 §12.7.3).
@@ -23,6 +25,20 @@ use Papier\Objects\{PdfArray, PdfBoolean, PdfDictionary, PdfInteger, PdfName, Pd
  *
  * Field flags (§12.7.3.1 Table 221) are the `FLAG_*` constants below; each
  * field class publishes the flags of its own type next to them.
+ *
+ * When the document has a theme ({@see \Papier\PdfDocument::theme()}), a
+ * field takes from it, as it is added to its page, what it was not given
+ * itself: background, border colour, border width and style, and the font,
+ * size and colour of its text.  {@see self::variant()} picks a variant of the
+ * theme; a push button reads the theme's buttons, every other field its
+ * fields.
+ *
+ * What the theme gives is written on the field itself.  The text style of a
+ * themed field therefore takes the place of the default appearance of the
+ * form ({@see AcroForm::setDefaultAppearance()}), which only a field that has
+ * none of its own inherits.  The other settings of a field variant — corner
+ * radius, height, label and help styles — have no entry in a field
+ * dictionary: they are kept in the theme and change nothing here.
  */
 abstract class FormField
 {
@@ -46,6 +62,29 @@ abstract class FormField
 
     /** Object number allocated by PdfWriter for indirect-reference resolution. */
     private ?int $allocatedObjNum = null;
+
+    /** Name of the theme variant asked for with variant(). */
+    private ?string $variant = null;
+
+    /** Whether the field has been added to a page, and the theme that page had then. */
+    private bool     $placed = false;
+    private ?Context $theme  = null;
+
+    /**
+     * The entries the theme wrote — `BG`, `BC`, `BS`, `DA`.  It may rewrite
+     * them for another variant; an explicit call takes an entry back.
+     *
+     * @var array<string, true>
+     */
+    private array $themed = [];
+
+    /**
+     * Colours given by their name in a theme before the field had one:
+     * `BG` or `BC` => name.
+     *
+     * @var array<string, string>
+     */
+    private array $named = [];
 
     /**
      * @param string $fullyQualifiedName  Dot-separated full field name (e.g. `Person.Name`).
@@ -315,6 +354,7 @@ abstract class FormField
             ? '0 g'
             : "{$fmt($r)} {$fmt($g)} {$fmt($b)} rg";
         $this->dict->set('DA', new PdfString("/{$fontName} {$fmt($fontSize)} Tf {$colorOp}"));
+        unset($this->themed['DA']);
         return $this;
     }
 
@@ -329,6 +369,7 @@ abstract class FormField
     public function setDefaultAppearanceRaw(string $da): static
     {
         $this->dict->set('DA', new PdfString($da));
+        unset($this->themed['DA']);
         return $this;
     }
 
@@ -349,40 +390,61 @@ abstract class FormField
     /**
      * Set the widget background colour (`/MK/BG`).
      *
-     * Accepts a {@see Color} object or three RGB floats.
+     * Accepts a {@see Color} object, three RGB floats, or a string:
+     * `'#rrggbb'`, or the name of a colour of the document's theme.
      *
-     * @param Color|float $colorOrR  Color object, or the red component [0, 1].
-     * @param float|null  $g         Green component (only when passing raw floats).
-     * @param float|null  $b         Blue  component (only when passing raw floats).
+     * @param Color|string|float $colorOrR  Color object, colour string, or the red component [0, 1].
+     * @param float|null         $g         Green component (only when passing raw floats).
+     * @param float|null         $b         Blue  component (only when passing raw floats).
      */
-    public function setBackgroundColor(Color|float $colorOrR, ?float $g = null, ?float $b = null): static
+    public function setBackgroundColor(Color|string|float $colorOrR, ?float $g = null, ?float $b = null): static
     {
-        [$r, $gv, $bv] = $colorOrR instanceof Color
-            ? $colorOrR->toRgb()
-            : [$colorOrR, $g ?? 0.0, $b ?? 0.0];
-        $arr = new PdfArray();
-        $arr->add(new PdfReal($r)); $arr->add(new PdfReal($gv)); $arr->add(new PdfReal($bv));
-        $this->getOrCreateMK()->set('BG', $arr);
-        return $this;
+        return $this->setCharacteristicColor('BG', $colorOrR, $g, $b);
     }
 
     /**
      * Set the widget border colour (`/MK/BC`).
      *
-     * Accepts a {@see Color} object or three RGB floats.
+     * Accepts a {@see Color} object, three RGB floats, or a string:
+     * `'#rrggbb'`, or the name of a colour of the document's theme.
      *
-     * @param Color|float $colorOrR  Color object, or the red component [0, 1].
-     * @param float|null  $g         Green component (only when passing raw floats).
-     * @param float|null  $b         Blue  component (only when passing raw floats).
+     * @param Color|string|float $colorOrR  Color object, colour string, or the red component [0, 1].
+     * @param float|null         $g         Green component (only when passing raw floats).
+     * @param float|null         $b         Blue  component (only when passing raw floats).
      */
-    public function setBorderColor(Color|float $colorOrR, ?float $g = null, ?float $b = null): static
+    public function setBorderColor(Color|string|float $colorOrR, ?float $g = null, ?float $b = null): static
     {
+        return $this->setCharacteristicColor('BC', $colorOrR, $g, $b);
+    }
+
+    /**
+     * Set a colour of the appearance characteristics (`/MK`): `BG` or `BC`.
+     *
+     * The name of a theme colour is looked up in the theme the field was
+     * placed with; given before the field is on a page, it waits for one.
+     */
+    private function setCharacteristicColor(string $key, Color|string|float $colorOrR, ?float $g, ?float $b): static
+    {
+        unset($this->themed[$key], $this->named[$key]);
+
+        if (is_string($colorOrR)) {
+            $color = Theme::literalColor($colorOrR) ?? $this->theme?->color($colorOrR);
+            if ($color === null) {
+                if ($this->placed) {
+                    Theme::plainColor($colorOrR); // throws: the page has no theme
+                }
+                $this->named[$key] = $colorOrR;
+                return $this;
+            }
+            $colorOrR = $color;
+        }
+
         [$r, $gv, $bv] = $colorOrR instanceof Color
             ? $colorOrR->toRgb()
             : [$colorOrR, $g ?? 0.0, $b ?? 0.0];
         $arr = new PdfArray();
         $arr->add(new PdfReal($r)); $arr->add(new PdfReal($gv)); $arr->add(new PdfReal($bv));
-        $this->getOrCreateMK()->set('BC', $arr);
+        $this->getOrCreateMK()->set($key, $arr);
         return $this;
     }
 
@@ -419,7 +481,129 @@ abstract class FormField
             $bs->set('D', $array);
         }
         $this->dict->set('BS', $bs);
+        unset($this->themed['BS']);
         return $this;
+    }
+
+    // ── Theme ─────────────────────────────────────────────────────────────────
+
+    /**
+     * Give the field the look of a variant of the document's theme — a field
+     * variant, or a button variant for a push button.  What the field was
+     * given itself (`setBackgroundColor()`, `setBorderColor()`,
+     * `setBorderStyle()`, `setDefaultAppearance()`) wins over the variant.
+     *
+     *   $code = (new TextField('Code'))->setRect(200, 656, 360, 678)->variant('underline');
+     *
+     * The document needs a theme by the time the field is added to its page.
+     * Without this call, a themed field takes the theme's default variant
+     * when it has one.
+     *
+     * @param string $name  Name of a variant of the theme (e.g. `'underline'`).
+     */
+    public function variant(string $name): static
+    {
+        $this->variant = $name;
+        if ($this->placed) {
+            if ($this->theme === null) {
+                Theme::needed($this->themeKind() === 'button' ? 'button variant' : 'field variant', $name);
+            }
+            $this->decorate($this->theme);
+        }
+        return $this;
+    }
+
+    /**
+     * Take note that the field is on a page, and of the theme in force there
+     * (null when the document has none): the field takes from it what it was
+     * not given itself.
+     *
+     * @internal  Called by {@see \Papier\Structure\PdfPage::addFormField()}.
+     *
+     * @throws \LogicException  If the field was given a name of a theme and the page has none.
+     */
+    public function applyTheme(?Context $context): void
+    {
+        $this->placed = true;
+        $this->theme  = $context;
+
+        if ($context === null) {
+            foreach ($this->named as $name) {
+                Theme::plainColor($name); // throws: the page has no theme
+            }
+            if ($this->variant !== null) {
+                Theme::needed($this->themeKind() === 'button' ? 'button variant' : 'field variant', $this->variant);
+            }
+            return;
+        }
+
+        foreach ($this->named as $key => $name) {
+            $this->setCharacteristicColor($key, $context->color($name), null, null);
+        }
+        $this->decorate($context);
+    }
+
+    /**
+     * What the field is to a theme: `field`, `toggle` (a check box or a radio
+     * button, whose mark has a colour of its own) or `button`.
+     */
+    protected function themeKind(): string
+    {
+        return 'field';
+    }
+
+    /** Write what the theme gives the field, in place of what it wrote before. */
+    private function decorate(Context $context): void
+    {
+        $characteristics = $this->dict->get('MK');
+        foreach (array_keys($this->themed) as $key) {
+            if ($key === 'BG' || $key === 'BC') {
+                if ($characteristics instanceof PdfDictionary) {
+                    $characteristics->remove($key);
+                    if ($characteristics->count() === 0) {
+                        $this->dict->remove('MK');
+                    }
+                }
+            } else {
+                $this->dict->remove($key);
+            }
+        }
+        $this->themed = [];
+
+        $kind    = $this->themeKind();
+        $variant = $context->variant($kind === 'button' ? 'button' : 'field', $this->variant);
+        $given   = function (string $key): bool {
+            $characteristics = $this->dict->get('MK');
+            return $characteristics instanceof PdfDictionary && $characteristics->has($key);
+        };
+
+        foreach (['BG' => 'background', 'BC' => 'border'] as $key => $setting) {
+            $color = $context->paint($variant[$setting] ?? null);
+            if ($color !== null && !$given($key)) {
+                $this->setCharacteristicColor($key, $color, null, null);
+                $this->themed[$key] = true;
+            }
+        }
+
+        if (!$this->dict->has('BS') && (isset($variant['borderWidth']) || isset($variant['borderStyle']))) {
+            $this->setBorderStyle(
+                isset($variant['borderWidth']) ? $context->border($variant['borderWidth']) : 1.0,
+                ['solid' => 'S', 'dashed' => 'D', 'underline' => 'U'][$variant['borderStyle'] ?? 'solid'],
+            );
+            $this->themed['BS'] = true;
+        }
+
+        if (!$this->dict->has('DA') && isset($variant['text'])) {
+            $style = $context->style($variant['text']);
+            $color = $context->paint(match ($kind) {
+                'button' => $variant['color'] ?? null,
+                'toggle' => $variant['check'] ?? null,
+                default  => null,
+            }) ?? $style->color;
+            [$r, $g, $b] = $color->toRgb();
+            $this->setDefaultAppearance($context->fontName($style), $style->size, $r, $g, $b);
+            $this->themed['DA'] = true;
+        }
     }
 
     /**

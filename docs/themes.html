@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Themes — Papier</title>
+<meta name="description" content="Give a whole document one look: named colours, fonts and sizes, text styles, and variants for tables, boxes, rules, form fields and buttons.">
+<meta property="og:title" content="Themes — Papier">
+<meta property="og:description" content="Give a whole document one look: named colours, fonts and sizes, text styles, and variants for tables, boxes, rules, form fields and buttons.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script>
+(function () {
+  var t = localStorage.getItem('papier-theme');
+  if (t) document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <button class="menu-toggle" type="button" aria-label="Toggle navigation">
+<svg viewBox="0 0 20 20" width="20" height="20"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+  </button>
+  <a class="brand" href="index.html">
+<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 2h8l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 2v5h5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+<span>Papier</span>
+  </a>
+  <div class="search">
+<input type="search" id="search-input" placeholder="Search documentation…" autocomplete="off" aria-label="Search documentation">
+<kbd>/</kbd>
+<div id="search-results" role="listbox"></div>
+  </div>
+  <div class="topbar-links">
+<a href="https://packagist.org/packages/papier/papier">Packagist</a>
+<a href="https://github.com/mikaelcarlavan/papier">GitHub</a>
+<button class="theme-toggle" type="button" aria-label="Toggle dark mode">
+  <svg class="sun" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.5 1.5M17.6 17.6l1.5 1.5M19.1 4.9l-1.5 1.5M6.4 17.6l-1.5 1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+  <svg class="moon" viewBox="0 0 24 24" width="18" height="18"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+</button>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" aria-label="Documentation">
+<div class="nav-section"><h4>Getting started</h4><ul><li><a href="index.html">Introduction</a></li><li><a href="installation.html">Installation</a></li><li><a href="quickstart.html">Quick start</a></li></ul></div><div class="nav-section"><h4>Creating PDFs</h4><ul><li><a href="documents.html">Documents &amp; pages</a></li><li><a href="text.html">Text &amp; fonts</a></li><li><a href="graphics.html">Graphics</a></li><li><a href="images.html">Images</a></li><li><a href="tables.html">Tables</a></li><li><a href="themes.html" class="active">Themes</a></li></ul></div><div class="nav-section"><h4>Interactivity</h4><ul><li><a href="forms.html">Forms</a></li><li><a href="annotations.html">Annotations</a></li><li><a href="navigation.html">Bookmarks &amp; navigation</a></li><li><a href="multimedia.html">Layers &amp; multimedia</a></li></ul></div><div class="nav-section"><h4>Advanced</h4><ul><li><a href="security.html">Encryption &amp; signatures</a></li><li><a href="accessibility.html">Tagged PDF &amp; PDF/A</a></li><li><a href="file-structure.html">File structure</a></li><li><a href="reading.html">Reading PDFs</a></li></ul></div><div class="nav-section"><h4>Reference</h4><ul><li><a href="examples.html">Examples</a></li><li><a href="changelog.html">Changelog</a></li></ul></div>
+  </nav>
+
+  <main id="main">
+<article class="content">
+<h1>Themes</h1>
+<p class="lead">A theme names the values a document is made of — colours, fonts, sizes, spacings, radii, shadows — and says how each kind of element looks. It is put on the document once, and what is added afterwards takes its look from it: a text names a style, a table or a box names a variant, and the code that draws a page no longer spells out a font or a colour.</p>
+
+<p>Themes are new in Papier 3.4.0.</p>
+
+<h2 id="a-first-themed-page">A first themed page</h2>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-kw">use</span> <span class="t-kw">Papier\PdfDocument</span><span class="t-op">;</span>
+<span class="t-kw">use</span> <span class="t-kw">Papier\Elements</span><span class="t-kw">\</span><span class="t-op">{</span><span class="t-type">Rectangle</span><span class="t-op">,</span> <span class="t-type">Table</span><span class="t-op">,</span> <span class="t-type">Text</span><span class="t-op">}</span><span class="t-op">;</span>
+<span class="t-kw">use</span> <span class="t-kw">Papier\Ui\Theme</span><span class="t-op">;</span>
+
+<span class="t-var">$doc</span>  <span class="t-op">=</span> <span class="t-type">PdfDocument</span><span class="t-kw">::</span><span class="t-fn">create</span><span class="t-op">(</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">theme</span><span class="t-op">(</span><span class="t-type">Theme</span><span class="t-kw">::</span><span class="t-kw">default</span><span class="t-op">(</span><span class="t-op">)</span><span class="t-op">)</span><span class="t-op">;</span>
+<span class="t-var">$page</span> <span class="t-op">=</span> <span class="t-var">$doc</span><span class="t-kw">-&gt;</span><span class="t-fn">addPage</span><span class="t-op">(</span><span class="t-op">)</span><span class="t-op">;</span>
+
+<span class="t-var">$page</span><span class="t-kw">-&gt;</span><span class="t-fn">add</span><span class="t-op">(</span>
+    <span class="t-type">Text</span><span class="t-kw">::</span><span class="t-fn">write</span><span class="t-op">(</span><span class="t-string">&#039;Quarterly sales&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">at</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">780</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">style</span><span class="t-op">(</span><span class="t-string">&#039;h1&#039;</span><span class="t-op">)</span><span class="t-op">,</span>        <span class="t-comment">// a text style</span>
+    <span class="t-type">Rectangle</span><span class="t-kw">::</span><span class="t-fn">create</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">640</span><span class="t-op">,</span> <span class="t-number">240</span><span class="t-op">,</span> <span class="t-number">90</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">variant</span><span class="t-op">(</span><span class="t-string">&#039;card&#039;</span><span class="t-op">)</span><span class="t-op">,</span>            <span class="t-comment">// a box variant</span>
+    <span class="t-type">Table</span><span class="t-kw">::</span><span class="t-fn">create</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">600</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">variant</span><span class="t-op">(</span><span class="t-string">&#039;striped&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">setHeaderRows</span><span class="t-op">(</span><span class="t-number">1</span><span class="t-op">)</span>     <span class="t-comment">// a table variant</span>
+        <span class="t-kw">-&gt;</span><span class="t-fn">addRow</span><span class="t-op">(</span><span class="t-op">[</span><span class="t-string">&#039;Category&#039;</span><span class="t-op">,</span> <span class="t-string">&#039;Q1&#039;</span><span class="t-op">]</span><span class="t-op">)</span>
+        <span class="t-kw">-&gt;</span><span class="t-fn">addRow</span><span class="t-op">(</span><span class="t-op">[</span><span class="t-string">&#039;Software&#039;</span><span class="t-op">,</span> <span class="t-string">&#039;120&#039;</span><span class="t-op">]</span><span class="t-op">)</span><span class="t-op">,</span>
+<span class="t-op">)</span><span class="t-op">;</span>
+
+<span class="t-var">$doc</span><span class="t-kw">-&gt;</span><span class="t-fn">save</span><span class="t-op">(</span><span class="t-string">&#039;sales.pdf&#039;</span><span class="t-op">)</span><span class="t-op">;</span></code></pre></div>
+
+<p>No font was registered and no colour was given. The heading is written in the <code>h1</code> style of the theme, the rectangle is drawn as its <code>card</code> box — a background, a border, rounded corners and a shadow — and the table takes its fonts, its colours, its borders and its padding from the <code>striped</code> variant.</p>
+
+<p><img src="assets/themes.png" alt="The same page written with three themes: the default one and two read from a file." width="1800" height="525"></p>
+
+<p>The picture shows one page written three times by <code>examples/36_theme_files.php</code>. The code that draws the page is the same each time: only the theme the document is given changes.</p>
+
+<h2 id="three-rules">Three rules</h2>
+<p>Everything on this page follows from three rules.</p>
+<ul>
+  <li><strong>A number is a length in points, a string is a name of the theme.</strong> <code>radius(6)</code> is six points; <code>radius('md')</code> is the radius the theme calls <code>md</code>.</li>
+  <li><strong>A colour is a <code>Color</code>, a string such as <code>'#1d4ed8'</code> or <code>'#fff'</code>, or the name of a colour of the theme.</strong> In a variant, <code>'none'</code> stands for no colour at all.</li>
+  <li><strong>What an element is told explicitly always wins</strong> over the style or the variant it names, which wins over what the theme gives that kind of element by default.</li>
+</ul>
+
+<p>A theme is opt-in. A document that has none is written as before, and so is a document given <code>Theme::create()</code>, the empty theme.</p>
+
+<p>Some elements take something from the theme on their own, and some only when they say so:</p>
+<table>
+<thead><tr><th>Element</th><th>Without a name</th><th>Names</th></tr></thead>
+<tbody>
+<tr><td><code>Text</code>, <code>TextBox</code></td><td>The <code>body</code> text style</td><td><code>style('h1')</code></td></tr>
+<tr><td><code>Table</code></td><td>The <code>default</code> table variant</td><td><code>variant('striped')</code></td></tr>
+<tr><td>Form fields</td><td>The <code>default</code> field variant; a push button the <code>solid</code> button variant</td><td><code>variant('underline')</code></td></tr>
+<tr><td><code>Rectangle</code></td><td>Nothing</td><td><code>variant('card')</code>, and a name in <code>fill()</code>, <code>stroke()</code>, <code>radius()</code>, <code>shadow()</code></td></tr>
+<tr><td><code>Line</code></td><td>Nothing</td><td><code>variant('default')</code>, and a name in <code>color()</code></td></tr>
+<tr><td><code>Circle</code></td><td>Nothing</td><td>A name in <code>fill()</code> and <code>stroke()</code></td></tr>
+</tbody>
+</table>
+
+<h2 id="presets">The presets</h2>
+<p>Three themes ship with the library. <code>default</code> is complete; the two others say what they change.</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-var">$theme</span> <span class="t-op">=</span> <span class="t-type">Theme</span><span class="t-kw">::</span><span class="t-kw">default</span><span class="t-op">(</span><span class="t-op">)</span><span class="t-op">;</span>             <span class="t-comment">// the same as Theme::preset(&#039;default&#039;)</span>
+<span class="t-var">$theme</span> <span class="t-op">=</span> <span class="t-type">Theme</span><span class="t-kw">::</span><span class="t-fn">preset</span><span class="t-op">(</span><span class="t-string">&#039;slate&#039;</span><span class="t-op">)</span><span class="t-op">;</span>       <span class="t-comment">// greys, square corners, no shadow</span>
+<span class="t-var">$theme</span> <span class="t-op">=</span> <span class="t-type">Theme</span><span class="t-kw">::</span><span class="t-fn">preset</span><span class="t-op">(</span><span class="t-string">&#039;editorial&#039;</span><span class="t-op">)</span><span class="t-op">;</span>   <span class="t-comment">// Times, a dark green accent, square corners, no shadow,</span>
+                                       <span class="t-comment">// table headers without a fill</span></code></pre></div>
+
+<p>Each call gives a theme of its own, free to be changed. These are the names the default theme defines:</p>
+<table>
+<thead><tr><th>Section</th><th>Names</th></tr></thead>
+<tbody>
+<tr><td>Colours</td><td><code>primary</code>, <code>ink</code>, <code>muted</code>, <code>line</code>, <code>subtle</code>, <code>surface</code>, <code>info</code>, <code>success</code>, <code>warning</code>, <code>danger</code></td></tr>
+<tr><td>Fonts</td><td><code>body</code> and <code>heading</code> (Helvetica), <code>mono</code> (Courier)</td></tr>
+<tr><td>Sizes</td><td><code>xs</code> 7.5, <code>sm</code> 9, <code>base</code> 10.5, <code>lg</code> 12, <code>xl</code> 15, <code>2xl</code> 19, <code>3xl</code> 26</td></tr>
+<tr><td>Spacing</td><td><code>xs</code> 4, <code>sm</code> 8, <code>md</code> 12, <code>lg</code> 18, <code>xl</code> 28, <code>2xl</code> 42</td></tr>
+<tr><td>Radii</td><td><code>none</code> 0, <code>sm</code> 2, <code>md</code> 4, <code>lg</code> 8</td></tr>
+<tr><td>Line widths</td><td><code>hairline</code> 0.25, <code>thin</code> 0.5, <code>base</code> 1, <code>thick</code> 2</td></tr>
+<tr><td>Shadows</td><td><code>sm</code>, <code>md</code></td></tr>
+<tr><td>Text styles</td><td><code>body</code>, <code>lead</code>, <code>small</code>, <code>strong</code>, <code>caption</code>, <code>label</code>, <code>code</code>, <code>h1</code>, <code>h2</code>, <code>h3</code></td></tr>
+<tr><td>Table variants</td><td><code>default</code>, <code>striped</code></td></tr>
+<tr><td>Field variants</td><td><code>default</code>, <code>underline</code></td></tr>
+<tr><td>Button variants</td><td><code>solid</code>, <code>outline</code></td></tr>
+<tr><td>Box variants</td><td><code>default</code>, <code>card</code>, <code>panel</code></td></tr>
+<tr><td>Rule variants</td><td><code>default</code></td></tr>
+</tbody>
+</table>
+<p>All lengths are in points. <code>json_encode(Theme::default()->toArray())</code> prints every value; example 36 writes that file out.</p>
+
+<h2 id="text-styles">Text styles</h2>
+<p>A text style is a font, a weight, a size, a line height, a colour and an alignment under one name. <code>Text</code> and <code>TextBox</code> name one with <code>style()</code>; one that names none is written in the <code>body</code> style.</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-kw">use</span> <span class="t-kw">Papier\Elements\TextBox</span><span class="t-op">;</span>
+
+<span class="t-var">$page</span><span class="t-kw">-&gt;</span><span class="t-fn">add</span><span class="t-op">(</span>
+    <span class="t-type">Text</span><span class="t-kw">::</span><span class="t-fn">write</span><span class="t-op">(</span><span class="t-string">&#039;Invoice&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">at</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">520</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">style</span><span class="t-op">(</span><span class="t-string">&#039;label&#039;</span><span class="t-op">)</span><span class="t-op">,</span>
+    <span class="t-type">Text</span><span class="t-kw">::</span><span class="t-fn">write</span><span class="t-op">(</span><span class="t-string">&#039;No. 2027-0042&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">at</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">500</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">style</span><span class="t-op">(</span><span class="t-string">&#039;h3&#039;</span><span class="t-op">)</span><span class="t-op">,</span>
+    <span class="t-type">TextBox</span><span class="t-kw">::</span><span class="t-fn">write</span><span class="t-op">(</span><span class="t-string">&#039;Payment by bank transfer within thirty days of the date of the invoice.&#039;</span><span class="t-op">)</span>
+        <span class="t-kw">-&gt;</span><span class="t-fn">at</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">480</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">size</span><span class="t-op">(</span><span class="t-number">240</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">style</span><span class="t-op">(</span><span class="t-string">&#039;small&#039;</span><span class="t-op">)</span><span class="t-op">,</span>
+    <span class="t-type">Text</span><span class="t-kw">::</span><span class="t-fn">write</span><span class="t-op">(</span><span class="t-string">&#039;Written in the body style: it names none.&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">at</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">440</span><span class="t-op">)</span><span class="t-op">,</span>
+<span class="t-op">)</span><span class="t-op">;</span></code></pre></div>
+
+<p>The font of a style is registered with the document the first time an element asks for it: there is no <code>addFont()</code> to call. A <code>TextBox</code> also takes its line height and its alignment from the style, and breaks its lines with the real widths of that font.</p>
+
+<p>What <code>font()</code> and <code>color()</code> set wins over the style — and for a <code>TextBox</code>, <code>lineHeight()</code> and <code>align()</code> as well:</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-var">$page</span><span class="t-kw">-&gt;</span><span class="t-fn">add</span><span class="t-op">(</span>
+    <span class="t-type">Text</span><span class="t-kw">::</span><span class="t-fn">write</span><span class="t-op">(</span><span class="t-string">&#039;3 855,88 €&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">at</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">400</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">style</span><span class="t-op">(</span><span class="t-string">&#039;h1&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">color</span><span class="t-op">(</span><span class="t-string">&#039;primary&#039;</span><span class="t-op">)</span><span class="t-op">,</span>   <span class="t-comment">// the h1 style, in another colour</span>
+    <span class="t-type">TextBox</span><span class="t-kw">::</span><span class="t-fn">write</span><span class="t-op">(</span><span class="t-string">&#039;Centred.&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">at</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">370</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">size</span><span class="t-op">(</span><span class="t-number">240</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">style</span><span class="t-op">(</span><span class="t-string">&#039;small&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">align</span><span class="t-op">(</span><span class="t-string">&#039;center&#039;</span><span class="t-op">)</span><span class="t-op">,</span>
+<span class="t-op">)</span><span class="t-op">;</span></code></pre></div>
+
+<p>What a text does not set still comes from its style. On a themed document, a text that is given a font and no colour is drawn in the colour of its style &mdash; of <code>body</code>, when it names none.</p>
+
+<h3 id="defining-a-style">Defining a style</h3>
+<p><code>text()</code> defines a style, or adds to one that exists: only the arguments that are given change. <code>extends</code> starts a style from another one.</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-var">$theme</span> <span class="t-op">=</span> <span class="t-type">Theme</span><span class="t-kw">::</span><span class="t-kw">default</span><span class="t-op">(</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">text</span><span class="t-op">(</span><span class="t-string">&#039;h1&#039;</span><span class="t-op">,</span> <span class="t-fn">size</span><span class="t-op">:</span> <span class="t-number">22</span><span class="t-op">)</span>                                  <span class="t-comment">// the h1 of the theme, smaller</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">text</span><span class="t-op">(</span><span class="t-string">&#039;amount&#039;</span><span class="t-op">,</span> <span class="t-kw">extends</span><span class="t-op">:</span> <span class="t-string">&#039;h1&#039;</span><span class="t-op">,</span> <span class="t-fn">color</span><span class="t-op">:</span> <span class="t-string">&#039;primary&#039;</span><span class="t-op">)</span>       <span class="t-comment">// a style of your own</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">text</span><span class="t-op">(</span><span class="t-string">&#039;kicker&#039;</span><span class="t-op">,</span> <span class="t-kw">extends</span><span class="t-op">:</span> <span class="t-string">&#039;caption&#039;</span><span class="t-op">,</span> <span class="t-fn">weight</span><span class="t-op">:</span> <span class="t-string">&#039;bold&#039;</span><span class="t-op">,</span> <span class="t-fn">uppercase</span><span class="t-op">:</span> <span class="t-fn">true</span><span class="t-op">,</span> <span class="t-fn">tracking</span><span class="t-op">:</span> <span class="t-number">0.6</span><span class="t-op">)</span><span class="t-op">;</span></code></pre></div>
+
+<table>
+<thead><tr><th>Setting</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td><code>font</code></td><td>The role of a font family of the theme: <code>body</code>, <code>heading</code>, <code>mono</code>, or one of your own</td></tr>
+<tr><td><code>weight</code>, <code>italic</code></td><td><code>'normal'</code> or <code>'bold'</code>; <code>true</code> for the slanted face</td></tr>
+<tr><td><code>size</code></td><td>Points, or the name of a size</td></tr>
+<tr><td><code>lineHeight</code></td><td>A multiple of the font size</td></tr>
+<tr><td><code>color</code></td><td>A colour</td></tr>
+<tr><td><code>align</code></td><td><code>'left'</code>, <code>'center'</code> or <code>'right'</code> — read by <code>TextBox</code></td></tr>
+<tr><td><code>tracking</code></td><td>Space added after each character, in points</td></tr>
+<tr><td><code>uppercase</code></td><td><code>true</code> to write the text in capitals</td></tr>
+<tr><td><code>spaceBefore</code>, <code>spaceAfter</code></td><td>Points, or the name of a spacing. No element of the library reads them yet: see <a href="#not-yet">below</a></td></tr>
+<tr><td><code>extends</code></td><td>The name of the style to start from</td></tr>
+</tbody>
+</table>
+<p>A setting that neither the style nor the styles it extends give has a plain value: the <code>body</code> font, regular, 12 points, a line height of 1.2, black, aligned left.</p>
+<p>A style that says <code>uppercase</code> writes the capitals in the file: text copied or extracted from the PDF comes back in capitals. <code>tracking</code> and <code>uppercase</code> always come from the style, even for a text that was given its own font.</p>
+
+<h3 id="font-families">Font families</h3>
+<p>A style names a role, and the theme gives each role a family of four faces — regular, bold, italic, bold italic. Changing the font of a whole document is one call.</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-kw">use</span> <span class="t-kw">Papier\Ui\FontFamily</span><span class="t-op">;</span>
+
+<span class="t-var">$theme</span> <span class="t-op">=</span> <span class="t-type">Theme</span><span class="t-kw">::</span><span class="t-kw">default</span><span class="t-op">(</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">font</span><span class="t-op">(</span><span class="t-string">&#039;heading&#039;</span><span class="t-op">,</span> <span class="t-type">FontFamily</span><span class="t-kw">::</span><span class="t-fn">standard</span><span class="t-op">(</span><span class="t-string">&#039;Times&#039;</span><span class="t-op">)</span><span class="t-op">)</span>       <span class="t-comment">// Helvetica, Times or Courier</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">font</span><span class="t-op">(</span><span class="t-string">&#039;body&#039;</span><span class="t-op">,</span> <span class="t-type">FontFamily</span><span class="t-kw">::</span><span class="t-fn">files</span><span class="t-op">(</span>
+        <span class="t-fn">regular</span><span class="t-op">:</span> <span class="t-kw">__DIR__</span> <span class="t-op">.</span> <span class="t-string">&#039;/Lato-Regular.ttf&#039;</span><span class="t-op">,</span>
+        <span class="t-comment">// bold: …, italic: …, boldItalic: …</span>
+    <span class="t-op">)</span><span class="t-op">)</span><span class="t-op">;</span></code></pre></div>
+<p>Only the faces that are used are registered, each one once. A face that is not given falls back on the regular one, so a family made of one file writes its bold texts in that file. Font files are subset by default; pass <code>subset: false</code> to embed them whole.</p>
+<p>A role the theme gives no family to falls back: <code>heading</code> on <code>body</code>, <code>body</code> on Helvetica, <code>mono</code> on Courier. Any other role has to be given one.</p>
+<div class="note">
+<p>The fonts of a theme are embedded as <code>addFont()</code> embeds them: as simple fonts, limited to the WinAnsi characters. For Cyrillic, Greek or CJK text, register a font with <code>addUnicodeFont()</code> and give it to the element with <code>font()</code> — an explicit font wins over the style. See <a href="text.html#unicode-fonts">Full Unicode and CJK</a>.</p>
+</div>
+
+<h2 id="boxes-and-rules">Boxes, rules and shadows</h2>
+<p>A <code>Rectangle</code> is drawn as a box of the theme with <code>variant()</code>, and a <code>Line</code> as one of its rules. Neither takes anything from the theme without being asked.</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-kw">use</span> <span class="t-kw">Papier\Elements\Line</span><span class="t-op">;</span>
+
+<span class="t-var">$page</span><span class="t-kw">-&gt;</span><span class="t-fn">add</span><span class="t-op">(</span>
+    <span class="t-type">Rectangle</span><span class="t-kw">::</span><span class="t-fn">create</span><span class="t-op">(</span><span class="t-number">320</span><span class="t-op">,</span> <span class="t-number">640</span><span class="t-op">,</span> <span class="t-number">219</span><span class="t-op">,</span> <span class="t-number">90</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">variant</span><span class="t-op">(</span><span class="t-string">&#039;panel&#039;</span><span class="t-op">)</span><span class="t-op">,</span>
+    <span class="t-type">Rectangle</span><span class="t-kw">::</span><span class="t-fn">create</span><span class="t-op">(</span><span class="t-number">320</span><span class="t-op">,</span> <span class="t-number">520</span><span class="t-op">,</span> <span class="t-number">219</span><span class="t-op">,</span> <span class="t-number">90</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">variant</span><span class="t-op">(</span><span class="t-string">&#039;card&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">radius</span><span class="t-op">(</span><span class="t-number">0</span><span class="t-op">)</span><span class="t-op">,</span>    <span class="t-comment">// the card, with square corners</span>
+    <span class="t-type">Line</span><span class="t-kw">::</span><span class="t-fn">between</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">340</span><span class="t-op">,</span> <span class="t-number">539</span><span class="t-op">,</span> <span class="t-number">340</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">variant</span><span class="t-op">(</span><span class="t-string">&#039;default&#039;</span><span class="t-op">)</span><span class="t-op">,</span>
+<span class="t-op">)</span><span class="t-op">;</span></code></pre></div>
+
+<p>A name of the theme also goes wherever a value would: a colour, a radius, a shadow.</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-kw">use</span> <span class="t-kw">Papier\Elements\Circle</span><span class="t-op">;</span>
+
+<span class="t-var">$page</span><span class="t-kw">-&gt;</span><span class="t-fn">add</span><span class="t-op">(</span>
+    <span class="t-type">Rectangle</span><span class="t-kw">::</span><span class="t-fn">create</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">240</span><span class="t-op">,</span> <span class="t-number">120</span><span class="t-op">,</span> <span class="t-number">60</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">fill</span><span class="t-op">(</span><span class="t-string">&#039;subtle&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">stroke</span><span class="t-op">(</span><span class="t-string">&#039;line&#039;</span><span class="t-op">,</span> <span class="t-number">0.5</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">radius</span><span class="t-op">(</span><span class="t-string">&#039;lg&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">shadow</span><span class="t-op">(</span><span class="t-string">&#039;md&#039;</span><span class="t-op">)</span><span class="t-op">,</span>
+    <span class="t-type">Circle</span><span class="t-kw">::</span><span class="t-fn">create</span><span class="t-op">(</span><span class="t-number">230</span><span class="t-op">,</span> <span class="t-number">270</span><span class="t-op">,</span> <span class="t-number">24</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">fill</span><span class="t-op">(</span><span class="t-string">&#039;primary&#039;</span><span class="t-op">)</span><span class="t-op">,</span>
+    <span class="t-type">Line</span><span class="t-kw">::</span><span class="t-fn">between</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">220</span><span class="t-op">,</span> <span class="t-number">539</span><span class="t-op">,</span> <span class="t-number">220</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">color</span><span class="t-op">(</span><span class="t-string">&#039;muted&#039;</span><span class="t-op">)</span><span class="t-op">,</span>
+<span class="t-op">)</span><span class="t-op">;</span></code></pre></div>
+
+<h3 id="rounded-corners-and-shadows">Rounded corners and shadows without a theme</h3>
+<p><code>radius()</code> and <code>shadow()</code> do not need a theme: a number of points and a <code>Shadow</code> work on any document. So does a colour written as a string, in every colour setter of these elements.</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-kw">use</span> <span class="t-kw">Papier\Elements\Color</span><span class="t-op">;</span>
+<span class="t-kw">use</span> <span class="t-kw">Papier\Ui\Shadow</span><span class="t-op">;</span>
+
+<span class="t-var">$plain</span> <span class="t-op">=</span> <span class="t-type">PdfDocument</span><span class="t-kw">::</span><span class="t-fn">create</span><span class="t-op">(</span><span class="t-op">)</span><span class="t-op">;</span>
+<span class="t-var">$plain</span><span class="t-kw">-&gt;</span><span class="t-fn">addPage</span><span class="t-op">(</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">add</span><span class="t-op">(</span>
+    <span class="t-type">Rectangle</span><span class="t-kw">::</span><span class="t-fn">create</span><span class="t-op">(</span><span class="t-number">72</span><span class="t-op">,</span> <span class="t-number">640</span><span class="t-op">,</span> <span class="t-number">220</span><span class="t-op">,</span> <span class="t-number">96</span><span class="t-op">)</span>
+        <span class="t-kw">-&gt;</span><span class="t-fn">fill</span><span class="t-op">(</span><span class="t-string">&#039;#ffffff&#039;</span><span class="t-op">)</span>
+        <span class="t-kw">-&gt;</span><span class="t-fn">radius</span><span class="t-op">(</span><span class="t-number">6</span><span class="t-op">)</span>
+        <span class="t-kw">-&gt;</span><span class="t-fn">shadow</span><span class="t-op">(</span><span class="t-type">Shadow</span><span class="t-kw">::</span><span class="t-fn">soft</span><span class="t-op">(</span><span class="t-fn">dy</span><span class="t-op">:</span> <span class="t-number">2</span><span class="t-op">,</span> <span class="t-fn">blur</span><span class="t-op">:</span> <span class="t-number">6</span><span class="t-op">,</span> <span class="t-fn">color</span><span class="t-op">:</span> <span class="t-type">Color</span><span class="t-kw">::</span><span class="t-fn">black</span><span class="t-op">(</span><span class="t-op">)</span><span class="t-op">)</span><span class="t-op">)</span><span class="t-op">,</span>
+<span class="t-op">)</span><span class="t-op">;</span></code></pre></div>
+
+<p>PDF has no blur. A sharp shadow is one translucent copy of the shape, shifted; a soft one is a stack of such copies, from a little smaller than the shape to a little larger, so that the shadow fades out in steps.</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-type">Shadow</span><span class="t-kw">::</span><span class="t-fn">layer</span><span class="t-op">(</span><span class="t-fn">dx</span><span class="t-op">:</span> <span class="t-number">3</span><span class="t-op">,</span> <span class="t-fn">dy</span><span class="t-op">:</span> <span class="t-number">3</span><span class="t-op">,</span> <span class="t-fn">color</span><span class="t-op">:</span> <span class="t-string">&#039;primary&#039;</span><span class="t-op">,</span> <span class="t-fn">opacity</span><span class="t-op">:</span> <span class="t-number">1.0</span><span class="t-op">)</span><span class="t-op">;</span>   <span class="t-comment">// one sharp layer</span>
+<span class="t-type">Shadow</span><span class="t-kw">::</span><span class="t-fn">soft</span><span class="t-op">(</span><span class="t-fn">dy</span><span class="t-op">:</span> <span class="t-number">3</span><span class="t-op">,</span> <span class="t-fn">blur</span><span class="t-op">:</span> <span class="t-number">8</span><span class="t-op">,</span> <span class="t-fn">opacity</span><span class="t-op">:</span> <span class="t-number">0.14</span><span class="t-op">)</span><span class="t-op">;</span>                    <span class="t-comment">// a soft shadow</span>
+<span class="t-type">Shadow</span><span class="t-kw">::</span><span class="t-fn">soft</span><span class="t-op">(</span><span class="t-fn">dy</span><span class="t-op">:</span> <span class="t-number">1</span><span class="t-op">,</span> <span class="t-fn">blur</span><span class="t-op">:</span> <span class="t-number">2</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">plus</span><span class="t-op">(</span><span class="t-type">Shadow</span><span class="t-kw">::</span><span class="t-fn">soft</span><span class="t-op">(</span><span class="t-fn">dy</span><span class="t-op">:</span> <span class="t-number">6</span><span class="t-op">,</span> <span class="t-fn">blur</span><span class="t-op">:</span> <span class="t-number">14</span><span class="t-op">,</span> <span class="t-fn">opacity</span><span class="t-op">:</span> <span class="t-number">0.1</span><span class="t-op">)</span><span class="t-op">)</span><span class="t-op">;</span>
+
+<span class="t-var">$theme</span><span class="t-kw">-&gt;</span><span class="t-fn">shadow</span><span class="t-op">(</span><span class="t-string">&#039;lifted&#039;</span><span class="t-op">,</span> <span class="t-type">Shadow</span><span class="t-kw">::</span><span class="t-fn">soft</span><span class="t-op">(</span><span class="t-fn">dy</span><span class="t-op">:</span> <span class="t-number">6</span><span class="t-op">,</span> <span class="t-fn">blur</span><span class="t-op">:</span> <span class="t-number">14</span><span class="t-op">,</span> <span class="t-fn">opacity</span><span class="t-op">:</span> <span class="t-number">0.18</span><span class="t-op">)</span><span class="t-op">)</span><span class="t-op">;</span>   <span class="t-comment">// named, for -&gt;shadow(&#039;lifted&#039;)</span></code></pre></div>
+<p>The colour of a shadow is <code>'ink'</code> unless it is given another: a name of the theme. On a document without a theme, give the shadow a <code>Color</code> or a <code>'#rrggbb'</code> string, as above.</p>
+<div class="warn">
+<p>A shadow is drawn with transparency. PDF/A-1 allows none, and the elements do not look at the conformance level of the document: leave shadows out of a PDF/A-1 file.</p>
+</div>
+
+<h2 id="tables">Tables</h2>
+<p>A table takes the <code>default</code> table variant on its own, and another one with <code>variant()</code>. The variant gives the fonts and the colours of the header, the body and the footer rows, the borders and the padding; the table is still told its columns and which rows are its header and its totals.</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-kw">use</span> <span class="t-kw">Papier\Elements\TableCell</span><span class="t-op">;</span>
+
+<span class="t-var">$table</span> <span class="t-op">=</span> <span class="t-type">Table</span><span class="t-kw">::</span><span class="t-fn">create</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">200</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">setColumnWidths</span><span class="t-op">(</span><span class="t-number">253</span><span class="t-op">,</span> <span class="t-number">90</span><span class="t-op">,</span> <span class="t-number">90</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">setHeaderRows</span><span class="t-op">(</span><span class="t-number">1</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">setFooterRows</span><span class="t-op">(</span><span class="t-number">1</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">setTextAlign</span><span class="t-op">(</span><span class="t-string">&#039;right&#039;</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">variant</span><span class="t-op">(</span><span class="t-string">&#039;striped&#039;</span><span class="t-op">)</span><span class="t-op">;</span>
+
+<span class="t-var">$table</span><span class="t-kw">-&gt;</span><span class="t-fn">addRow</span><span class="t-op">(</span><span class="t-op">[</span><span class="t-type">TableCell</span><span class="t-kw">::</span><span class="t-fn">make</span><span class="t-op">(</span><span class="t-string">&#039;Description&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">align</span><span class="t-op">(</span><span class="t-string">&#039;left&#039;</span><span class="t-op">)</span><span class="t-op">,</span> <span class="t-string">&#039;Qty&#039;</span><span class="t-op">,</span> <span class="t-string">&#039;Amount&#039;</span><span class="t-op">]</span><span class="t-op">)</span><span class="t-op">;</span>
+<span class="t-var">$table</span><span class="t-kw">-&gt;</span><span class="t-fn">addRow</span><span class="t-op">(</span><span class="t-op">[</span><span class="t-type">TableCell</span><span class="t-kw">::</span><span class="t-fn">make</span><span class="t-op">(</span><span class="t-string">&#039;Website design&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">align</span><span class="t-op">(</span><span class="t-string">&#039;left&#039;</span><span class="t-op">)</span><span class="t-op">,</span> <span class="t-string">&#039;5&#039;</span><span class="t-op">,</span> <span class="t-string">&#039;€2,400.00&#039;</span><span class="t-op">]</span><span class="t-op">)</span><span class="t-op">;</span>
+<span class="t-var">$table</span><span class="t-kw">-&gt;</span><span class="t-fn">addRow</span><span class="t-op">(</span><span class="t-op">[</span><span class="t-type">TableCell</span><span class="t-kw">::</span><span class="t-fn">make</span><span class="t-op">(</span><span class="t-string">&#039;Total&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">colspan</span><span class="t-op">(</span><span class="t-number">2</span><span class="t-op">)</span><span class="t-op">,</span> <span class="t-string">&#039;€2,400.00&#039;</span><span class="t-op">]</span><span class="t-op">)</span><span class="t-op">;</span>
+
+<span class="t-var">$page</span><span class="t-kw">-&gt;</span><span class="t-fn">add</span><span class="t-op">(</span><span class="t-var">$table</span><span class="t-op">)</span><span class="t-op">;</span></code></pre></div>
+
+<p>Every setter of <code>Table</code> wins over the variant, and the colour setters of <code>Table</code> and <code>TableCell</code> take the names of the theme:</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-var">$table</span><span class="t-kw">-&gt;</span><span class="t-fn">setHeaderBg</span><span class="t-op">(</span><span class="t-string">&#039;ink&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">setBorder</span><span class="t-op">(</span><span class="t-string">&#039;primary&#039;</span><span class="t-op">,</span> <span class="t-number">1</span><span class="t-op">)</span><span class="t-op">;</span>
+<span class="t-type">TableCell</span><span class="t-kw">::</span><span class="t-fn">make</span><span class="t-op">(</span><span class="t-string">&#039;Overdue&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">color</span><span class="t-op">(</span><span class="t-string">&#039;danger&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">bg</span><span class="t-op">(</span><span class="t-string">&#039;subtle&#039;</span><span class="t-op">)</span><span class="t-op">;</span></code></pre></div>
+
+<p>A variant is defined with <code>table()</code>. Without a first argument the call changes the <code>default</code> variant, that is the look of every table that names none.</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-var">$theme</span> <span class="t-op">=</span> <span class="t-type">Theme</span><span class="t-kw">::</span><span class="t-kw">default</span><span class="t-op">(</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">table</span><span class="t-op">(</span><span class="t-fn">footerText</span><span class="t-op">:</span> <span class="t-string">&#039;strong&#039;</span><span class="t-op">,</span> <span class="t-fn">footerBg</span><span class="t-op">:</span> <span class="t-string">&#039;subtle&#039;</span><span class="t-op">)</span>                       <span class="t-comment">// every table</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">table</span><span class="t-op">(</span><span class="t-string">&#039;ledger&#039;</span><span class="t-op">,</span> <span class="t-kw">extends</span><span class="t-op">:</span> <span class="t-string">&#039;default&#039;</span><span class="t-op">,</span> <span class="t-fn">headerBg</span><span class="t-op">:</span> <span class="t-string">&#039;none&#039;</span><span class="t-op">,</span> <span class="t-fn">headerColor</span><span class="t-op">:</span> <span class="t-string">&#039;ink&#039;</span><span class="t-op">,</span>
+            <span class="t-fn">innerBorderWidth</span><span class="t-op">:</span> <span class="t-number">0</span><span class="t-op">,</span> <span class="t-fn">altRowBg</span><span class="t-op">:</span> <span class="t-string">&#039;subtle&#039;</span><span class="t-op">)</span><span class="t-op">;</span>                       <span class="t-comment">// -&gt;variant(&#039;ledger&#039;)</span></code></pre></div>
+
+<table>
+<thead><tr><th>Setting</th><th>Gives</th></tr></thead>
+<tbody>
+<tr><td><code>text</code>, <code>headerText</code>, <code>footerText</code></td><td>The text style of the body, header and footer rows: font, size, colour</td></tr>
+<tr><td><code>headerBg</code>, <code>headerColor</code></td><td>Background of the header rows, and the colour of their text in place of that of the style</td></tr>
+<tr><td><code>footerBg</code></td><td>Background of the footer rows</td></tr>
+<tr><td><code>rowBg</code>, <code>altRowBg</code></td><td>Background of the body rows, and of every other one</td></tr>
+<tr><td><code>border</code>, <code>borderWidth</code></td><td>The frame around the table; a width of 0 removes it</td></tr>
+<tr><td><code>innerBorder</code>, <code>innerBorderWidth</code></td><td>The lines between cells; a width of 0 removes them</td></tr>
+<tr><td><code>paddingX</code>, <code>paddingY</code></td><td>Cell padding: points, or the name of a spacing</td></tr>
+</tbody>
+</table>
+<p>The header of the default theme is written in the <code>label</code> style: in capitals, with a little space between the letters. That comes from the style, and holds even for a header whose font was set with <code>setHeaderFont()</code>.</p>
+
+<h2 id="form-fields">Form fields</h2>
+<p>A form field takes its look from the theme as it is added to a page with <code>addFormField()</code>: its background, the colour, the width and the style of its border, and the font, the size and the colour of its text. Each is taken only when the field was not given its own. The field is then written with its <a href="forms.html#appearance-streams">appearance stream</a>, so a viewer shows what the theme describes.</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-kw">use</span> <span class="t-kw">Papier\AcroForm</span><span class="t-kw">\</span><span class="t-op">{</span><span class="t-type">CheckBoxField</span><span class="t-op">,</span> <span class="t-type">PushButtonField</span><span class="t-op">,</span> <span class="t-type">TextField</span><span class="t-op">}</span><span class="t-op">;</span>
+
+<span class="t-var">$form</span> <span class="t-op">=</span> <span class="t-var">$doc</span><span class="t-kw">-&gt;</span><span class="t-fn">form</span><span class="t-op">(</span><span class="t-op">)</span><span class="t-op">;</span>      <span class="t-comment">// the form of the document, created on the first call</span>
+
+<span class="t-var">$name</span>  <span class="t-op">=</span> <span class="t-op">(</span><span class="t-kw">new</span> <span class="t-type">TextField</span><span class="t-op">(</span><span class="t-string">&#039;name&#039;</span><span class="t-op">)</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">setRect</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">150</span><span class="t-op">,</span> <span class="t-number">296</span><span class="t-op">,</span> <span class="t-number">172</span><span class="t-op">)</span><span class="t-op">;</span>
+<span class="t-var">$code</span>  <span class="t-op">=</span> <span class="t-op">(</span><span class="t-kw">new</span> <span class="t-type">TextField</span><span class="t-op">(</span><span class="t-string">&#039;code&#039;</span><span class="t-op">)</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">setRect</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">120</span><span class="t-op">,</span> <span class="t-number">176</span><span class="t-op">,</span> <span class="t-number">142</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">variant</span><span class="t-op">(</span><span class="t-string">&#039;underline&#039;</span><span class="t-op">)</span><span class="t-op">;</span>
+<span class="t-var">$terms</span> <span class="t-op">=</span> <span class="t-op">(</span><span class="t-kw">new</span> <span class="t-type">CheckBoxField</span><span class="t-op">(</span><span class="t-string">&#039;terms&#039;</span><span class="t-op">)</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">setRect</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">96</span><span class="t-op">,</span> <span class="t-number">70</span><span class="t-op">,</span> <span class="t-number">110</span><span class="t-op">)</span><span class="t-op">;</span>
+<span class="t-var">$send</span>  <span class="t-op">=</span> <span class="t-op">(</span><span class="t-kw">new</span> <span class="t-type">PushButtonField</span><span class="t-op">(</span><span class="t-string">&#039;send&#039;</span><span class="t-op">)</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">setRect</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">60</span><span class="t-op">,</span> <span class="t-number">136</span><span class="t-op">,</span> <span class="t-number">84</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">setCaption</span><span class="t-op">(</span><span class="t-string">&#039;Send&#039;</span><span class="t-op">)</span><span class="t-op">;</span>
+<span class="t-var">$reset</span> <span class="t-op">=</span> <span class="t-op">(</span><span class="t-kw">new</span> <span class="t-type">PushButtonField</span><span class="t-op">(</span><span class="t-string">&#039;reset&#039;</span><span class="t-op">)</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">setRect</span><span class="t-op">(</span><span class="t-number">146</span><span class="t-op">,</span> <span class="t-number">60</span><span class="t-op">,</span> <span class="t-number">226</span><span class="t-op">,</span> <span class="t-number">84</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">setCaption</span><span class="t-op">(</span><span class="t-string">&#039;Reset&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">variant</span><span class="t-op">(</span><span class="t-string">&#039;outline&#039;</span><span class="t-op">)</span><span class="t-op">;</span>
+
+<span class="t-kw">foreach</span> <span class="t-op">(</span><span class="t-op">[</span><span class="t-var">$name</span><span class="t-op">,</span> <span class="t-var">$code</span><span class="t-op">,</span> <span class="t-var">$terms</span><span class="t-op">,</span> <span class="t-var">$send</span><span class="t-op">,</span> <span class="t-var">$reset</span><span class="t-op">]</span> <span class="t-kw">as</span> <span class="t-var">$field</span><span class="t-op">)</span> <span class="t-op">{</span>
+    <span class="t-var">$form</span><span class="t-kw">-&gt;</span><span class="t-fn">addField</span><span class="t-op">(</span><span class="t-var">$field</span><span class="t-op">)</span><span class="t-op">;</span>
+    <span class="t-var">$page</span><span class="t-kw">-&gt;</span><span class="t-fn">addFormField</span><span class="t-op">(</span><span class="t-var">$field</span><span class="t-op">)</span><span class="t-op">;</span>   <span class="t-comment">// the field takes its look from the theme here</span>
+<span class="t-op">}</span></code></pre></div>
+
+<ul>
+  <li>A text field, a combo box and a list box read the <strong>field</strong> variants of the theme.</li>
+  <li>A push button reads its <strong>button</strong> variants: <code>solid</code> unless it names another.</li>
+  <li>A check box and a radio button read the field variants, and take the colour of their mark from the <code>check</code> setting.</li>
+</ul>
+
+<p>What a field is given itself wins: <code>setBackgroundColor()</code>, <code>setBorderColor()</code>, <code>setBorderStyle()</code> and <code>setDefaultAppearance()</code>. The two colour setters take a name of the theme or a <code>'#rrggbb'</code> string as well as a <code>Color</code>. <code>variant()</code> may be called before or after the field is placed.</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-var">$email</span> <span class="t-op">=</span> <span class="t-op">(</span><span class="t-kw">new</span> <span class="t-type">TextField</span><span class="t-op">(</span><span class="t-string">&#039;email&#039;</span><span class="t-op">)</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">setRect</span><span class="t-op">(</span><span class="t-number">320</span><span class="t-op">,</span> <span class="t-number">150</span><span class="t-op">,</span> <span class="t-number">539</span><span class="t-op">,</span> <span class="t-number">172</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">setBorderColor</span><span class="t-op">(</span><span class="t-string">&#039;primary&#039;</span><span class="t-op">)</span>      <span class="t-comment">// told explicitly: it wins over the variant</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">setBorderStyle</span><span class="t-op">(</span><span class="t-number">2</span><span class="t-op">)</span><span class="t-op">;</span>
+<span class="t-var">$form</span><span class="t-kw">-&gt;</span><span class="t-fn">addField</span><span class="t-op">(</span><span class="t-var">$email</span><span class="t-op">)</span><span class="t-op">;</span>
+<span class="t-var">$page</span><span class="t-kw">-&gt;</span><span class="t-fn">addFormField</span><span class="t-op">(</span><span class="t-var">$email</span><span class="t-op">)</span><span class="t-op">;</span>
+
+<span class="t-var">$theme</span> <span class="t-op">=</span> <span class="t-type">Theme</span><span class="t-kw">::</span><span class="t-kw">default</span><span class="t-op">(</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">field</span><span class="t-op">(</span><span class="t-string">&#039;filled&#039;</span><span class="t-op">,</span> <span class="t-kw">extends</span><span class="t-op">:</span> <span class="t-string">&#039;default&#039;</span><span class="t-op">,</span> <span class="t-fn">background</span><span class="t-op">:</span> <span class="t-string">&#039;subtle&#039;</span><span class="t-op">,</span> <span class="t-fn">border</span><span class="t-op">:</span> <span class="t-string">&#039;none&#039;</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">button</span><span class="t-op">(</span><span class="t-string">&#039;quiet&#039;</span><span class="t-op">,</span> <span class="t-kw">extends</span><span class="t-op">:</span> <span class="t-string">&#039;outline&#039;</span><span class="t-op">,</span> <span class="t-fn">color</span><span class="t-op">:</span> <span class="t-string">&#039;muted&#039;</span><span class="t-op">,</span> <span class="t-fn">border</span><span class="t-op">:</span> <span class="t-string">&#039;line&#039;</span><span class="t-op">)</span><span class="t-op">;</span></code></pre></div>
+
+<table>
+<thead><tr><th>Setting</th><th>Gives</th></tr></thead>
+<tbody>
+<tr><td><code>field</code>: <code>background</code>, <code>border</code></td><td>The background and the border colour of the field</td></tr>
+<tr><td><code>field</code>: <code>borderWidth</code>, <code>borderStyle</code></td><td>The border: its width, and <code>'solid'</code>, <code>'dashed'</code> or <code>'underline'</code></td></tr>
+<tr><td><code>field</code>: <code>text</code></td><td>The text style of the value: font, size, colour</td></tr>
+<tr><td><code>field</code>: <code>check</code></td><td>The colour of the mark of a check box or a radio button</td></tr>
+<tr><td><code>button</code>: <code>background</code>, <code>border</code>, <code>color</code>, <code>text</code></td><td>The background, the border, the colour and the text style of the caption</td></tr>
+</tbody>
+</table>
+
+<div class="warn">
+<p><strong>Give the border of a field a whole number of points.</strong> Once the reader types in a field, the viewer draws the field itself and no longer shows the appearance stream of the file. In the PDF viewer of Chromium 156, a text field that had been typed in lost a solid border of 0.5 or 0.75 point, and a border of 1.5 points came back one point wide; borders of 1 and 2 points were kept. The presets give fields a border of one point for that reason.</p>
+</div>
+
+<p>The text style a theme gives a field is written on the field itself, so it takes the place of the default appearance of the form (<code>AcroForm::setDefaultAppearance()</code>), which only a field without one of its own inherits. The other settings of a field or of a button variant — <code>radius</code>, <code>height</code>, <code>paddingX</code>, <code>paddingY</code>, <code>label</code>, <code>help</code> — change nothing in a field today: see <a href="#not-yet">below</a>.</p>
+
+<h2 id="a-theme-of-your-own">A theme of your own</h2>
+<p>A theme is usually a preset with a few values changed. Each method adds to what the theme already says and returns the theme, so the calls chain.</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-var">$theme</span> <span class="t-op">=</span> <span class="t-type">Theme</span><span class="t-kw">::</span><span class="t-kw">default</span><span class="t-op">(</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">colors</span><span class="t-op">(</span><span class="t-op">[</span><span class="t-string">&#039;primary&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-string">&#039;#0f766e&#039;</span><span class="t-op">,</span> <span class="t-string">&#039;subtle&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-string">&#039;#f0fdfa&#039;</span><span class="t-op">]</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">color</span><span class="t-op">(</span><span class="t-string">&#039;brand&#039;</span><span class="t-op">,</span> <span class="t-string">&#039;primary&#039;</span><span class="t-op">)</span>                     <span class="t-comment">// a name for another name</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">sizes</span><span class="t-op">(</span><span class="t-op">[</span><span class="t-string">&#039;base&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-number">11</span><span class="t-op">,</span> <span class="t-string">&#039;4xl&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-number">34</span><span class="t-op">]</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">spacing</span><span class="t-op">(</span><span class="t-op">[</span><span class="t-string">&#039;md&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-number">14</span><span class="t-op">]</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">radii</span><span class="t-op">(</span><span class="t-op">[</span><span class="t-string">&#039;sm&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-number">3</span><span class="t-op">,</span> <span class="t-string">&#039;md&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-number">6</span><span class="t-op">,</span> <span class="t-string">&#039;lg&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-number">12</span><span class="t-op">]</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">borders</span><span class="t-op">(</span><span class="t-op">[</span><span class="t-string">&#039;thin&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-number">0.75</span><span class="t-op">]</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">text</span><span class="t-op">(</span><span class="t-string">&#039;h1&#039;</span><span class="t-op">,</span> <span class="t-fn">size</span><span class="t-op">:</span> <span class="t-string">&#039;4xl&#039;</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">box</span><span class="t-op">(</span><span class="t-string">&#039;total&#039;</span><span class="t-op">,</span> <span class="t-kw">extends</span><span class="t-op">:</span> <span class="t-string">&#039;card&#039;</span><span class="t-op">,</span> <span class="t-fn">border</span><span class="t-op">:</span> <span class="t-string">&#039;brand&#039;</span><span class="t-op">,</span> <span class="t-fn">borderWidth</span><span class="t-op">:</span> <span class="t-string">&#039;base&#039;</span><span class="t-op">)</span>
+    <span class="t-kw">-&gt;</span><span class="t-fn">rule</span><span class="t-op">(</span><span class="t-string">&#039;dotted&#039;</span><span class="t-op">,</span> <span class="t-fn">color</span><span class="t-op">:</span> <span class="t-string">&#039;muted&#039;</span><span class="t-op">,</span> <span class="t-fn">width</span><span class="t-op">:</span> <span class="t-string">&#039;thin&#039;</span><span class="t-op">,</span> <span class="t-fn">dash</span><span class="t-op">:</span> <span class="t-op">[</span><span class="t-number">1</span><span class="t-op">,</span> <span class="t-number">2</span><span class="t-op">]</span><span class="t-op">)</span><span class="t-op">;</span>
+
+<span class="t-var">$doc</span><span class="t-kw">-&gt;</span><span class="t-fn">theme</span><span class="t-op">(</span><span class="t-var">$theme</span><span class="t-op">)</span><span class="t-op">;</span></code></pre></div>
+
+<div class="note">
+<p>These methods change the theme they are called on. To keep a house theme and derive others from it, use <code>extend()</code>, which leaves the theme as it is and returns a new one.</p>
+</div>
+
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-var">$house</span>  <span class="t-op">=</span> <span class="t-type">Theme</span><span class="t-kw">::</span><span class="t-kw">default</span><span class="t-op">(</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">table</span><span class="t-op">(</span><span class="t-fn">footerText</span><span class="t-op">:</span> <span class="t-string">&#039;strong&#039;</span><span class="t-op">,</span> <span class="t-fn">footerBg</span><span class="t-op">:</span> <span class="t-string">&#039;subtle&#039;</span><span class="t-op">)</span><span class="t-op">;</span>
+
+<span class="t-var">$client</span> <span class="t-op">=</span> <span class="t-var">$house</span><span class="t-kw">-&gt;</span><span class="t-fn">extend</span><span class="t-op">(</span><span class="t-op">[</span>
+    <span class="t-string">&#039;colors&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-op">[</span><span class="t-string">&#039;primary&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-string">&#039;#9d174d&#039;</span><span class="t-op">,</span> <span class="t-string">&#039;subtle&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-string">&#039;#fdf2f8&#039;</span><span class="t-op">]</span><span class="t-op">,</span>
+    <span class="t-string">&#039;radii&#039;</span>  <span class="t-kw">=&gt;</span> <span class="t-op">[</span><span class="t-string">&#039;sm&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-number">4</span><span class="t-op">,</span> <span class="t-string">&#039;md&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-number">8</span><span class="t-op">,</span> <span class="t-string">&#039;lg&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-number">14</span><span class="t-op">]</span><span class="t-op">,</span>
+    <span class="t-string">&#039;text&#039;</span>   <span class="t-kw">=&gt;</span> <span class="t-op">[</span><span class="t-string">&#039;h1&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-op">[</span><span class="t-string">&#039;size&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-number">24</span><span class="t-op">]</span><span class="t-op">]</span><span class="t-op">,</span>
+<span class="t-op">]</span><span class="t-op">)</span><span class="t-op">;</span>
+
+<span class="t-var">$serif</span> <span class="t-op">=</span> <span class="t-var">$house</span><span class="t-kw">-&gt;</span><span class="t-fn">extend</span><span class="t-op">(</span><span class="t-type">Theme</span><span class="t-kw">::</span><span class="t-fn">preset</span><span class="t-op">(</span><span class="t-string">&#039;editorial&#039;</span><span class="t-op">)</span><span class="t-op">)</span><span class="t-op">;</span>   <span class="t-comment">// another theme on top of this one</span></code></pre></div>
+<p>Values of the same name are replaced; a style or a variant of the same name keeps the settings the overrides do not mention.</p>
+
+<p><code>Theme::create()</code> gives an empty theme, for one written from nothing. It then holds only what it is given: a text that names no style is written as without a theme until the theme has a <code>body</code> style, and a table until it has a <code>default</code> variant. Example 38 builds one.</p>
+
+<h2 id="themes-as-data">Themes as data</h2>
+<p>A theme is data. It is read from an array or from a file, and written back as an array.</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-var">$theme</span> <span class="t-op">=</span> <span class="t-type">Theme</span><span class="t-kw">::</span><span class="t-fn">fromArray</span><span class="t-op">(</span><span class="t-op">[</span>
+    <span class="t-string">&#039;colors&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-op">[</span><span class="t-string">&#039;primary&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-string">&#039;#0b5cab&#039;</span><span class="t-op">]</span><span class="t-op">,</span>
+    <span class="t-string">&#039;text&#039;</span>   <span class="t-kw">=&gt;</span> <span class="t-op">[</span><span class="t-string">&#039;body&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-op">[</span><span class="t-string">&#039;font&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-string">&#039;body&#039;</span><span class="t-op">,</span> <span class="t-string">&#039;size&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-number">10.5</span><span class="t-op">,</span> <span class="t-string">&#039;color&#039;</span> <span class="t-kw">=&gt;</span> <span class="t-string">&#039;primary&#039;</span><span class="t-op">]</span><span class="t-op">]</span><span class="t-op">,</span>
+<span class="t-op">]</span><span class="t-op">)</span><span class="t-op">;</span>
+
+<span class="t-var">$data</span>  <span class="t-op">=</span> <span class="t-type">Theme</span><span class="t-kw">::</span><span class="t-kw">default</span><span class="t-op">(</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">toArray</span><span class="t-op">(</span><span class="t-op">)</span><span class="t-op">;</span>                    <span class="t-comment">// plain data, ready for json_encode()</span>
+<span class="t-var">$again</span> <span class="t-op">=</span> <span class="t-type">Theme</span><span class="t-kw">::</span><span class="t-fn">fromArray</span><span class="t-op">(</span><span class="t-var">$data</span><span class="t-op">)</span><span class="t-op">;</span>                        <span class="t-comment">// the same theme</span></code></pre></div>
+
+<p><code>Theme::fromFile()</code> reads a <code>.json</code> file, or a <code>.php</code> file that returns an array. A theme file usually holds only what it changes, and goes on top of a complete theme:</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-var">$theme</span> <span class="t-op">=</span> <span class="t-type">Theme</span><span class="t-kw">::</span><span class="t-kw">default</span><span class="t-op">(</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">extend</span><span class="t-op">(</span><span class="t-type">Theme</span><span class="t-kw">::</span><span class="t-fn">fromFile</span><span class="t-op">(</span><span class="t-kw">__DIR__</span> <span class="t-op">.</span> <span class="t-string">&#039;/themes/harbour.json&#039;</span><span class="t-op">)</span><span class="t-op">)</span><span class="t-op">;</span></code></pre></div>
+<p>The relative paths of font files are read from the directory of the theme file, so a theme and its fonts travel together. A PHP theme file may hold what JSON cannot — a <code>Color</code>, a <code>FontFamily</code>, a <code>Shadow</code>, a computed value.</p>
+<div class="warn">
+<p><code>Theme::fromFile()</code> runs a <code>.php</code> file to read it. Read only PHP theme files you trust; take a <code>.json</code> file from anyone else.</p>
+</div>
+
+<p>The sections of the array are those of the theme: <code>colors</code>, <code>fonts</code>, <code>sizes</code>, <code>spacing</code>, <code>radii</code>, <code>borders</code>, <code>shadows</code>, <code>text</code>, <code>table</code>, <code>field</code>, <code>button</code>, <code>box</code>, <code>rule</code>, and the ones kept for later, <code>page</code>, <code>formats</code>, <code>link</code>, <code>header</code>, <code>footer</code> and <code>components</code>. A section or a setting a theme does not have is refused when the theme is read, with the names it does have; so is a value of the wrong kind, such as a word where a number of points is expected.</p>
+
+<h2 id="several-themes">When the theme applies</h2>
+<p>An element is drawn when it is added to its page, with the theme in force at that moment. What is already on a page keeps the look it was given, and a document may change its theme on the way.</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-var">$doc</span><span class="t-kw">-&gt;</span><span class="t-fn">theme</span><span class="t-op">(</span><span class="t-type">Theme</span><span class="t-kw">::</span><span class="t-kw">default</span><span class="t-op">(</span><span class="t-op">)</span><span class="t-op">)</span><span class="t-op">;</span>
+<span class="t-var">$doc</span><span class="t-kw">-&gt;</span><span class="t-fn">addPage</span><span class="t-op">(</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">add</span><span class="t-op">(</span><span class="t-type">Text</span><span class="t-kw">::</span><span class="t-fn">write</span><span class="t-op">(</span><span class="t-string">&#039;Written with the default theme&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">at</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">780</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">style</span><span class="t-op">(</span><span class="t-string">&#039;h2&#039;</span><span class="t-op">)</span><span class="t-op">)</span><span class="t-op">;</span>
+
+<span class="t-var">$doc</span><span class="t-kw">-&gt;</span><span class="t-fn">theme</span><span class="t-op">(</span><span class="t-type">Theme</span><span class="t-kw">::</span><span class="t-fn">preset</span><span class="t-op">(</span><span class="t-string">&#039;editorial&#039;</span><span class="t-op">)</span><span class="t-op">)</span><span class="t-op">;</span>
+<span class="t-var">$doc</span><span class="t-kw">-&gt;</span><span class="t-fn">addPage</span><span class="t-op">(</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">add</span><span class="t-op">(</span><span class="t-type">Text</span><span class="t-kw">::</span><span class="t-fn">write</span><span class="t-op">(</span><span class="t-string">&#039;Written with the editorial one&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">at</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">780</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">style</span><span class="t-op">(</span><span class="t-string">&#039;h2&#039;</span><span class="t-op">)</span><span class="t-op">)</span><span class="t-op">;</span></code></pre></div>
+
+<p>A <a href="documents.html#headers-and-footers">running header or footer</a> is drawn when the document is written, on every page: it takes the theme in force then, that is the last one the document was given.</p>
+
+<h2 id="wrong-names">When a name is wrong</h2>
+<p>A name the theme does not define is refused when the element is added to its page, with the list of the names the theme defines and, when one is close, the name that was probably meant:</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-kw">try</span> <span class="t-op">{</span>
+    <span class="t-var">$page</span><span class="t-kw">-&gt;</span><span class="t-fn">add</span><span class="t-op">(</span><span class="t-type">Text</span><span class="t-kw">::</span><span class="t-fn">write</span><span class="t-op">(</span><span class="t-string">&#039;Sales&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">at</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">30</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">style</span><span class="t-op">(</span><span class="t-string">&#039;heading&#039;</span><span class="t-op">)</span><span class="t-op">)</span><span class="t-op">;</span>
+<span class="t-op">}</span> <span class="t-kw">catch</span> <span class="t-op">(</span><span class="t-kw">\InvalidArgumentException</span> <span class="t-var">$e</span><span class="t-op">)</span> <span class="t-op">{</span>
+    <span class="t-kw">echo</span> <span class="t-var">$e</span><span class="t-kw">-&gt;</span><span class="t-fn">getMessage</span><span class="t-op">(</span><span class="t-op">)</span><span class="t-op">;</span>
+    <span class="t-comment">// Unknown text style &quot;heading&quot;. Defined: body, lead, small, strong, caption, label, code, h1, h2, h3.</span>
+<span class="t-op">}</span>
+
+<span class="t-kw">try</span> <span class="t-op">{</span>
+    <span class="t-var">$page</span><span class="t-kw">-&gt;</span><span class="t-fn">add</span><span class="t-op">(</span><span class="t-type">Rectangle</span><span class="t-kw">::</span><span class="t-fn">create</span><span class="t-op">(</span><span class="t-number">56</span><span class="t-op">,</span> <span class="t-number">20</span><span class="t-op">,</span> <span class="t-number">40</span><span class="t-op">,</span> <span class="t-number">8</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">fill</span><span class="t-op">(</span><span class="t-string">&#039;primry&#039;</span><span class="t-op">)</span><span class="t-op">)</span><span class="t-op">;</span>
+<span class="t-op">}</span> <span class="t-kw">catch</span> <span class="t-op">(</span><span class="t-kw">\InvalidArgumentException</span> <span class="t-var">$e</span><span class="t-op">)</span> <span class="t-op">{</span>
+    <span class="t-kw">echo</span> <span class="t-var">$e</span><span class="t-kw">-&gt;</span><span class="t-fn">getMessage</span><span class="t-op">(</span><span class="t-op">)</span><span class="t-op">;</span>
+    <span class="t-comment">// Unknown colour &quot;primry&quot;. Did you mean &quot;primary&quot;? Defined: primary, ink, muted, line, subtle, …</span>
+<span class="t-op">}</span></code></pre></div>
+
+<p>A name used on a document that has no theme is refused in the same place, with a <code>LogicException</code> that says so. A form field reports both when it is added to its page — or at the call itself, for a field that is already on one.</p>
+<div class="note">
+<p>A theme is not checked as a whole when it is built. A variant that names a colour or a text style the theme does not have is reported when an element first needs it.</p>
+</div>
+
+<h2 id="your-own-elements">Elements of your own</h2>
+<p>The elements of the library read the theme through one interface, <code>Papier\Elements\Themable</code>, and an element of your own does the same. When the document has a theme, the page hands the element a context just before it calls <code>render()</code>. Without a theme <code>applyTheme()</code> is never called.</p>
+<div class="code-block" data-lang="php"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code><span class="t-kw">use</span> <span class="t-kw">Papier\Content\ContentStream</span><span class="t-op">;</span>
+<span class="t-kw">use</span> <span class="t-kw">Papier\Elements</span><span class="t-kw">\</span><span class="t-op">{</span><span class="t-type">Element</span><span class="t-op">,</span> <span class="t-type">Themable</span><span class="t-op">}</span><span class="t-op">;</span>
+<span class="t-kw">use</span> <span class="t-kw">Papier\Structure\PdfResources</span><span class="t-op">;</span>
+<span class="t-kw">use</span> <span class="t-kw">Papier\Ui\Layout\Context</span><span class="t-op">;</span>
+
+<span class="t-kw">final</span> <span class="t-kw">class</span> <span class="t-type">Badge</span> <span class="t-kw">implements</span> <span class="t-type">Element</span><span class="t-op">,</span> <span class="t-type">Themable</span>
+<span class="t-op">{</span>
+    <span class="t-kw">private</span> <span class="t-op">?</span><span class="t-type">Context</span> <span class="t-var">$context</span> <span class="t-op">=</span> <span class="t-fn">null</span><span class="t-op">;</span>
+
+    <span class="t-kw">public</span> <span class="t-kw">function</span> <span class="t-fn">__construct</span><span class="t-op">(</span><span class="t-kw">private</span> <span class="t-fn">string</span> <span class="t-var">$text</span><span class="t-op">,</span> <span class="t-kw">private</span> <span class="t-fn">float</span> <span class="t-var">$x</span><span class="t-op">,</span> <span class="t-kw">private</span> <span class="t-fn">float</span> <span class="t-var">$y</span><span class="t-op">)</span>
+    <span class="t-op">{</span>
+    <span class="t-op">}</span>
+
+    <span class="t-kw">public</span> <span class="t-kw">function</span> <span class="t-fn">applyTheme</span><span class="t-op">(</span><span class="t-type">Context</span> <span class="t-var">$context</span><span class="t-op">)</span><span class="t-op">:</span> <span class="t-fn">void</span>
+    <span class="t-op">{</span>
+        <span class="t-var">$this</span><span class="t-kw">-&gt;</span><span class="t-fn">context</span> <span class="t-op">=</span> <span class="t-var">$context</span><span class="t-op">;</span>      <span class="t-comment">// good for the render() call that follows</span>
+    <span class="t-op">}</span>
+
+    <span class="t-kw">public</span> <span class="t-kw">function</span> <span class="t-fn">render</span><span class="t-op">(</span><span class="t-type">ContentStream</span> <span class="t-var">$cs</span><span class="t-op">,</span> <span class="t-type">PdfResources</span> <span class="t-var">$resources</span><span class="t-op">)</span><span class="t-op">:</span> <span class="t-fn">void</span>
+    <span class="t-op">{</span>
+        <span class="t-var">$context</span> <span class="t-op">=</span> <span class="t-var">$this</span><span class="t-kw">-&gt;</span><span class="t-fn">context</span> <span class="t-kw">??</span> <span class="t-kw">throw</span> <span class="t-kw">new</span> <span class="t-kw">\LogicException</span><span class="t-op">(</span><span class="t-string">&#039;A Badge needs a theme.&#039;</span><span class="t-op">)</span><span class="t-op">;</span>
+        <span class="t-var">$this</span><span class="t-kw">-&gt;</span><span class="t-fn">context</span> <span class="t-op">=</span> <span class="t-fn">null</span><span class="t-op">;</span>
+
+        <span class="t-var">$style</span> <span class="t-op">=</span> <span class="t-var">$context</span><span class="t-kw">-&gt;</span><span class="t-fn">style</span><span class="t-op">(</span><span class="t-string">&#039;label&#039;</span><span class="t-op">)</span><span class="t-op">;</span>
+        <span class="t-var">$width</span> <span class="t-op">=</span> <span class="t-var">$context</span><span class="t-kw">-&gt;</span><span class="t-fn">textWidth</span><span class="t-op">(</span><span class="t-var">$this</span><span class="t-kw">-&gt;</span><span class="t-fn">text</span><span class="t-op">,</span> <span class="t-var">$style</span><span class="t-op">)</span> <span class="t-op">+</span> <span class="t-number">2</span> <span class="t-op">*</span> <span class="t-var">$context</span><span class="t-kw">-&gt;</span><span class="t-fn">space</span><span class="t-op">(</span><span class="t-string">&#039;sm&#039;</span><span class="t-op">)</span><span class="t-op">;</span>
+
+        <span class="t-var">$parts</span> <span class="t-op">=</span> <span class="t-op">[</span>
+            <span class="t-type">Rectangle</span><span class="t-kw">::</span><span class="t-fn">create</span><span class="t-op">(</span><span class="t-var">$this</span><span class="t-kw">-&gt;</span><span class="t-fn">x</span><span class="t-op">,</span> <span class="t-var">$this</span><span class="t-kw">-&gt;</span><span class="t-fn">y</span><span class="t-op">,</span> <span class="t-var">$width</span><span class="t-op">,</span> <span class="t-number">16</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">fill</span><span class="t-op">(</span><span class="t-string">&#039;primary&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">radius</span><span class="t-op">(</span><span class="t-number">8</span><span class="t-op">)</span><span class="t-op">,</span>
+            <span class="t-type">Text</span><span class="t-kw">::</span><span class="t-fn">write</span><span class="t-op">(</span><span class="t-var">$this</span><span class="t-kw">-&gt;</span><span class="t-fn">text</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">at</span><span class="t-op">(</span><span class="t-var">$this</span><span class="t-kw">-&gt;</span><span class="t-fn">x</span> <span class="t-op">+</span> <span class="t-var">$context</span><span class="t-kw">-&gt;</span><span class="t-fn">space</span><span class="t-op">(</span><span class="t-string">&#039;sm&#039;</span><span class="t-op">)</span><span class="t-op">,</span> <span class="t-var">$this</span><span class="t-kw">-&gt;</span><span class="t-fn">y</span> <span class="t-op">+</span> <span class="t-number">5</span><span class="t-op">)</span>
+                <span class="t-kw">-&gt;</span><span class="t-fn">style</span><span class="t-op">(</span><span class="t-string">&#039;label&#039;</span><span class="t-op">)</span><span class="t-kw">-&gt;</span><span class="t-fn">color</span><span class="t-op">(</span><span class="t-string">&#039;surface&#039;</span><span class="t-op">)</span><span class="t-op">,</span>
+        <span class="t-op">]</span><span class="t-op">;</span>
+        <span class="t-kw">foreach</span> <span class="t-op">(</span><span class="t-var">$parts</span> <span class="t-kw">as</span> <span class="t-var">$part</span><span class="t-op">)</span> <span class="t-op">{</span>
+            <span class="t-var">$part</span><span class="t-kw">-&gt;</span><span class="t-fn">applyTheme</span><span class="t-op">(</span><span class="t-var">$context</span><span class="t-op">)</span><span class="t-op">;</span>      <span class="t-comment">// hand the context on</span>
+            <span class="t-var">$part</span><span class="t-kw">-&gt;</span><span class="t-fn">render</span><span class="t-op">(</span><span class="t-var">$cs</span><span class="t-op">,</span> <span class="t-var">$resources</span><span class="t-op">)</span><span class="t-op">;</span>
+        <span class="t-op">}</span>
+    <span class="t-op">}</span>
+<span class="t-op">}</span>
+
+<span class="t-var">$page</span><span class="t-kw">-&gt;</span><span class="t-fn">add</span><span class="t-op">(</span><span class="t-kw">new</span> <span class="t-type">Badge</span><span class="t-op">(</span><span class="t-string">&#039;New&#039;</span><span class="t-op">,</span> <span class="t-number">320</span><span class="t-op">,</span> <span class="t-number">300</span><span class="t-op">)</span><span class="t-op">)</span><span class="t-op">;</span></code></pre></div>
+
+<p>The context gives the value behind a name, and measures text with the font of a style:</p>
+<table>
+<thead><tr><th>Method</th><th>Gives</th></tr></thead>
+<tbody>
+<tr><td><code>color($color)</code>, <code>paint($color)</code></td><td>A <code>Color</code>; <code>paint()</code> gives <code>null</code> for <code>null</code> and <code>'none'</code></td></tr>
+<tr><td><code>size()</code>, <code>space()</code>, <code>radius()</code>, <code>border()</code></td><td>A length in points, from a number or from the name of a step of that scale</td></tr>
+<tr><td><code>shadow($shadow)</code></td><td>A <code>Shadow</code>, from its name or from the shadow itself</td></tr>
+<tr><td><code>style($name)</code></td><td>A <code>TextStyle</code>: <code>font</code>, <code>weight</code>, <code>italic</code>, <code>size</code>, <code>lineHeight</code>, <code>color</code>, <code>align</code>, <code>spaceBefore</code>, <code>spaceAfter</code>, <code>tracking</code>, <code>uppercase</code></td></tr>
+<tr><td><code>variant($section, $name = null)</code></td><td>The settings of a variant of <code>table</code>, <code>field</code>, <code>button</code>, <code>box</code> or <code>rule</code>, names left as they are</td></tr>
+<tr><td><code>fontName($style)</code>, <code>font($style)</code></td><td>The resource name of the font of a style, registered on first use, and the font that measures it</td></tr>
+<tr><td><code>textWidth($text, $style)</code></td><td>The width of a text on one line, as the style writes it</td></tr>
+<tr><td><code>lineHeight($style)</code>, <code>textHeight($text, $style, $width)</code></td><td>The height of one line, and of a text set on a width</td></tr>
+<tr><td><code>wrap($text, $style, $width)</code></td><td>The lines of a text that fit a width</td></tr>
+<tr><td><code>theme()</code>, <code>document()</code>, <code>pageNumber()</code></td><td>The theme in force, the document, and the number of the page being drawn</td></tr>
+</tbody>
+</table>
+<p>Measuring a text registers the font of its style with the document, even when nothing is then written in that font.</p>
+<p>Example 38 writes two such elements in full: a badge as wide as its word, and a callout as tall as its paragraph.</p>
+
+<h2 id="not-yet">What a theme does not do yet</h2>
+<p>The theme described here gives a look to the elements that exist. It does not place them: positions are still given in points, element by element. Some settings are kept in a theme for what is to come and are read by no element of the library today:</p>
+<ul>
+  <li>the sections <code>page</code>, <code>formats</code>, <code>link</code>, <code>header</code>, <code>footer</code> and <code>components</code>;</li>
+  <li><code>spaceBefore</code> and <code>spaceAfter</code> of a text style, and <code>padding</code> of a box variant;</li>
+  <li><code>radius</code>, <code>height</code>, <code>paddingX</code>, <code>label</code> and <code>help</code> of a field variant, and <code>radius</code>, <code>paddingX</code> and <code>paddingY</code> of a button variant.</li>
+</ul>
+<p>They are stored, checked and written back by <code>toArray()</code>. The settings of a variant and of a text style reach an element of your own through the context, as the <code>padding</code> of a box does in example 38.</p>
+
+<h2 id="method-reference">Method reference</h2>
+
+<h3 id="theme-methods">Theme</h3>
+<table>
+<thead><tr><th>Method</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><code>Theme::default()</code>, <code>Theme::preset($name)</code></td><td>A theme that ships with the library: <code>default</code>, <code>slate</code>, <code>editorial</code></td></tr>
+<tr><td><code>Theme::create()</code></td><td>An empty theme</td></tr>
+<tr><td><code>Theme::fromArray($tokens)</code>, <code>Theme::fromFile($path)</code></td><td>A theme read from an array, a JSON file or a PHP file</td></tr>
+<tr><td><code>toArray()</code></td><td>The theme as plain data</td></tr>
+<tr><td><code>extend($overrides)</code></td><td>A new theme: this one with another theme, or an array, on top</td></tr>
+<tr><td><code>color($name, $value)</code>, <code>colors($colors)</code></td><td>Name one colour, or several</td></tr>
+<tr><td><code>font($role, FontFamily $family)</code></td><td>Give a font family to a role</td></tr>
+<tr><td><code>sizes()</code>, <code>spacing()</code>, <code>radii()</code>, <code>borders()</code></td><td>The scales: name =&gt; points</td></tr>
+<tr><td><code>shadow($name, Shadow $shadow)</code></td><td>Name a shadow</td></tr>
+<tr><td><code>text($name, …)</code></td><td>Define a text style, or add to one</td></tr>
+<tr><td><code>table($variant = 'default', …)</code></td><td>The look of tables</td></tr>
+<tr><td><code>field($variant = 'default', …)</code>, <code>button($variant = 'solid', …)</code></td><td>The look of form fields and of push buttons</td></tr>
+<tr><td><code>box($variant = 'default', …)</code>, <code>rule($variant = 'default', …)</code></td><td>The look of boxes and of rules</td></tr>
+</tbody>
+</table>
+
+<h3 id="element-methods">Documents and elements</h3>
+<table>
+<thead><tr><th>Method</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><code>PdfDocument::theme(Theme $theme)</code>, <code>getTheme()</code></td><td>Put a theme on the document; the theme in force, or <code>null</code></td></tr>
+<tr><td><code>PdfDocument::form()</code></td><td>The form of the document, created on the first call</td></tr>
+<tr><td><code>Text::style($name)</code>, <code>TextBox::style($name)</code></td><td>Write the text in a text style</td></tr>
+<tr><td><code>Rectangle::variant($name)</code></td><td>Draw the rectangle as a box of the theme</td></tr>
+<tr><td><code>Rectangle::radius($radius)</code>, <code>Rectangle::shadow($shadow)</code></td><td>Round the corners; cast a shadow</td></tr>
+<tr><td><code>Line::variant($name)</code></td><td>Draw the line as a rule of the theme</td></tr>
+<tr><td><code>Table::variant($name)</code></td><td>Draw the table as a table variant</td></tr>
+<tr><td><code>FormField::variant($name)</code></td><td>Give a field the look of a field variant, a push button that of a button variant</td></tr>
+</tbody>
+</table>
+
+<h2 id="examples">Examples</h2>
+<table>
+<thead><tr><th>File</th><th>Demonstrates</th></tr></thead>
+<tbody>
+<tr><td><code>34_theme.php</code></td><td>One page drawn under three themes: text styles, boxes, a table, form fields and values by name.</td></tr>
+<tr><td><code>35_themed_invoice.php</code></td><td>A complete invoice in which no font, colour or size is spelled out.</td></tr>
+<tr><td><code>36_theme_files.php</code></td><td>Themes kept in a JSON and in a PHP file, put on top of the default one, and a theme written out.</td></tr>
+<tr><td><code>37_themed_form.php</code></td><td>A form whose fields and buttons take their look from the theme, with variants of its own.</td></tr>
+<tr><td><code>38_themable_element.php</code></td><td>Two elements written in the example that read the theme, and a theme written from nothing.</td></tr>
+</tbody>
+</table>
+
+<nav class="pager"><a class="prev" href="tables.html"><span>Previous</span>Tables</a><a class="next" href="forms.html"><span>Next</span>Forms</a></nav>
+</article>
+  </main>
+
+  <aside class="toc"><h4>On this page</h4><ul><li class="lvl-2"><a href="#a-first-themed-page">A first themed page</a></li><li class="lvl-2"><a href="#three-rules">Three rules</a></li><li class="lvl-2"><a href="#presets">The presets</a></li><li class="lvl-2"><a href="#text-styles">Text styles</a></li><li class="lvl-3"><a href="#defining-a-style">Defining a style</a></li><li class="lvl-3"><a href="#font-families">Font families</a></li><li class="lvl-2"><a href="#boxes-and-rules">Boxes, rules and shadows</a></li><li class="lvl-3"><a href="#rounded-corners-and-shadows">Rounded corners and shadows without a theme</a></li><li class="lvl-2"><a href="#tables">Tables</a></li><li class="lvl-2"><a href="#form-fields">Form fields</a></li><li class="lvl-2"><a href="#a-theme-of-your-own">A theme of your own</a></li><li class="lvl-2"><a href="#themes-as-data">Themes as data</a></li><li class="lvl-2"><a href="#several-themes">When the theme applies</a></li><li class="lvl-2"><a href="#wrong-names">When a name is wrong</a></li><li class="lvl-2"><a href="#your-own-elements">Elements of your own</a></li><li class="lvl-2"><a href="#not-yet">What a theme does not do yet</a></li><li class="lvl-2"><a href="#method-reference">Method reference</a></li><li class="lvl-3"><a href="#theme-methods">Theme</a></li><li class="lvl-3"><a href="#element-methods">Documents and elements</a></li><li class="lvl-2"><a href="#examples">Examples</a></li></ul></aside>
+</div>
+
+<footer class="footer">
+  <p>Papier — PHP PDF library implementing ISO 32000-1:2008. Released under the MIT licence.</p>
+</footer>
+
+<script src="assets/docs.js"></script>
+</body>
+</html>

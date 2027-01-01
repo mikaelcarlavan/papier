@@ -33,6 +33,7 @@ const NAV = [
         ['graphics', 'Graphics'],
         ['images', 'Images'],
         ['tables', 'Tables'],
+        ['themes', 'Themes'],
     ],
     'Interactivity' => [
         ['forms', 'Forms'],

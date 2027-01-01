@@ -28,6 +28,11 @@ $doc-&gt;save('form.pdf');</code></pre>
 <p>Forgetting <code>$page-&gt;addFormField()</code> is the single most common mistake. The field will exist in the document and be readable by a parser, but nothing will be visible or clickable on the page.</p>
 </div>
 
+<p><code>$doc-&gt;form()</code> is a shorter way to the same form: it returns the form of the document, and creates and attaches one the first time it is called.</p>
+<pre><code class="language-php">$form = $doc-&gt;form();          // no new AcroForm(), no setAcroForm()
+$form-&gt;addField($field);
+$page-&gt;addFormField($field);</code></pre>
+
 <h2 id="field-names">Field names</h2>
 <p>Every field constructor takes two names. The first is the <strong>fully-qualified name</strong> — the dotted path used to address the field programmatically and in form submissions. The second is the <strong>partial name</strong>, written to <code>/T</code>, which is the field's own name within its parent.</p>
 <pre><code class="language-php">$field = new TextField('person.name', 'name');</code></pre>
@@ -59,6 +64,27 @@ $field-&gt;setBackgroundColor(Color::rgb(0.96, 0.96, 1.0))
 $field-&gt;setBorderStyle(1, 'D', [3, 2]);   // dashed: 3 on, 2 off
 $field-&gt;setBorderStyle(1, 'U');           // a line under the field only</code></pre>
 <p>A border needs a colour: without <code>setBorderColor()</code> nothing is drawn around the field, whatever its style.</p>
+<div class="warn">
+<p><strong>Give the border a whole number of points.</strong> Once the reader types in a field, the viewer draws the field itself and no longer shows the appearance stream of the file. In the PDF viewer of Chromium 156, a text field that had been typed in lost a solid border of 0.5 or 0.75 point, and a border of 1.5 points came back one point wide; borders of 1 and 2 points were kept.</p>
+</div>
+
+<h3 id="themed-fields">A look from the theme</h3>
+<p>On a document that has a <a href="themes.html">theme</a>, none of these calls is needed: a field takes its background, its border and the font, the size and the colour of its text from the theme as it is added to its page. <code>variant()</code> names another look, and what a field is given itself still wins.</p>
+<pre><code class="language-php">use Papier\AcroForm\{PushButtonField, TextField};
+use Papier\Ui\Theme;
+
+$doc-&gt;theme(Theme::default());
+$form = $doc-&gt;form();
+
+$name = (new TextField('name'))-&gt;setRect(72, 640, 312, 662);
+$code = (new TextField('code'))-&gt;setRect(72, 608, 192, 630)-&gt;variant('underline');
+$send = (new PushButtonField('send'))-&gt;setRect(72, 570, 152, 594)-&gt;setCaption('Send');
+
+foreach ([$name, $code, $send] as $themed) {
+    $form-&gt;addField($themed);
+    $page-&gt;addFormField($themed);   // the field takes its look from the theme here
+}</code></pre>
+<p>The two colour setters take a string as well — <code>'#rrggbb'</code>, or the name of a colour of the theme. See <a href="themes.html#form-fields">Themes</a> for the variants and for what each setting gives.</p>
 
 <h2 id="appearance-streams">Appearance streams</h2>
 <p>A viewer does not draw a field from its value. It shows the field's <strong>appearance stream</strong>, a small drawing stored with the widget. Papier writes one for every field when the document is saved, from what the field says about itself: its rectangle, its border and background, its value, and the font, size and colour of its default appearance. The form then no longer depends on what each viewer makes up. In the three viewers Papier's output was compared in — Ghostscript, poppler and Apple's PDFKit — the fields are drawn alike, on screen and in what Ghostscript renders for print.</p>
@@ -298,6 +324,7 @@ foreach ($parser-&gt;getFormFields() as $field) {
 <li><code>examples/05_forms.php</code> — a complete form with text fields, check boxes, a radio group, a combo box, a list box, a multiline comment area, and submit/reset buttons.</li>
 <li><code>examples/30_form_filling.php</code> — creates a blank form with text fields, a check box and a radio group, fills it with <code>FormFiller</code>, and reads the values back to confirm the round trip.</li>
 <li><code>examples/19_read_encrypted.php</code> — form fields inside an encrypted document.</li>
+<li><code>examples/37_themed_form.php</code> — a form whose fields and buttons take their look from the document's <a href="themes.html">theme</a>.</li>
 </ul>
 <pre><code class="language-bash">php examples/05_forms.php
 php examples/30_form_filling.php</code></pre>

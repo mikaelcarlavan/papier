@@ -28,6 +28,10 @@ $page-&gt;add($table);</code></pre>
 
 <p>The coordinates passed to <code>Table::create()</code> are the <strong>top-left</strong> corner. Rows then grow downward, toward decreasing y — the opposite direction from most elements, and deliberately so, because a table is read from the top and you almost always know where its top should sit.</p>
 
+<div class="note">
+<p>On a document that has a <a href="themes.html">theme</a>, a table takes its fonts, its colours, its borders and its padding from the theme, and the styling calls above are not needed: <code>Table::create(36, 755)-&gt;setColumnWidths(160, 70, 70, 70, 70)-&gt;setHeaderRows(1)-&gt;variant('striped')</code>. Every setter on this page still works, and wins over the theme. See <a href="themes.html#tables">Themes</a>.</p>
+</div>
+
 <h2 id="rows-and-cells">Rows and cells</h2>
 <p><code>addRow()</code> takes an array whose entries may be plain strings or <code>TableCell</code> objects, mixed freely. Strings inherit every table default; cells override selectively.</p>
 
@@ -243,6 +247,7 @@ $table-&gt;addRow([
 <tr><td><code>setInnerBorder($color, $width = 0.5)</code></td><td>Grid lines</td></tr>
 <tr><td><code>noBorder()</code> / <code>noInnerBorder()</code></td><td>Suppress frame / grid</td></tr>
 <tr><td><code>opacity($alpha)</code></td><td>Whole-table transparency</td></tr>
+<tr><td><code>variant($name)</code></td><td>Draw the table as a <a href="themes.html#tables">table variant</a> of the document's theme</td></tr>
 </tbody>
 </table>
 

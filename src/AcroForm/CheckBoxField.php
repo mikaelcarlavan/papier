@@ -45,6 +45,9 @@ final class CheckBoxField extends FormField
 
     public function getFieldType(): string { return 'Btn'; }
 
+    /** The mark of a check box takes the colour a theme gives to check marks. */
+    protected function themeKind(): string { return 'toggle'; }
+
     /** Set the field value to the on-value (check the box). */
     public function check(): static { $this->dict->set('V', new PdfName($this->onValue)); return $this; }
 

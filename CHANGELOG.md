@@ -2,6 +2,153 @@
 
 All notable changes to this project are documented in this file.
 
+## [3.4.0] - 2027-01-01
+
+Themes. A document can be given a theme: named colours, fonts, sizes, radii
+and shadows, text styles, and variants for tables, boxes, rules, form fields
+and buttons. The elements and the form fields added to its pages take their
+look from it. A document without a theme is written as before. The older
+example scripts create the directory they write into, and three passages of
+the Examples page of the documentation are corrected.
+
+### Added
+
+- **Themes** — `Papier\Ui\Theme` names the values a document is made of and
+  says how each kind of element looks. `PdfDocument::theme()` puts one on a
+  document, and `getTheme()` returns it. Three themes ship with the library —
+  `Theme::default()`, and `Theme::preset()` for `slate` and `editorial` —
+  and `Theme::create()` gives an empty one. A theme is changed call by call
+  (`colors()`, `font()`, `sizes()`, `spacing()`, `radii()`, `borders()`,
+  `shadow()`, `text()`, `table()`, `field()`, `button()`, `box()`, `rule()`),
+  read from an array, a JSON file or a PHP file (`fromArray()`,
+  `fromFile()`), written back as an array (`toArray()`), and put on top of
+  another one (`extend()`).
+
+- **Text styles** — `Text::style()` and `TextBox::style()` write a text in a
+  style of the theme: its font, its size and its colour, in capitals and with
+  letter spacing when the style has them. A `TextBox` takes its line height
+  and its alignment from the style as well. The theme registers the fonts
+  its styles use, and a text that names no style is written in the `body`
+  style when the theme has one.
+
+- **Variants** — `Table::variant()`, `Rectangle::variant()` and
+  `Line::variant()` draw a table, a box or a rule as the theme describes it.
+  A table that names none takes the `default` table variant: its fonts, its
+  colours, its borders and its padding.
+
+- **Themed form fields** — as it is added to a page, a field takes from the
+  theme its background and the colour of its border (`/MK`), the width and
+  the style of that border (`/BS`), and the font, the size and the colour of
+  its text (`/DA`), each only when it was not given its own.
+  `FormField::variant()` names another field variant, or another button
+  variant for a push button.
+
+- **Colours by name or as a string** — the colour setters of `Text`,
+  `TextBox`, `Rectangle`, `Circle`, `Line`, `Table`, `TableCell` and
+  `FormField` take a string as well as a `Color`: `'#rrggbb'` or `'#rgb'`,
+  which needs no theme, or the name of a colour of the theme.
+
+- **Rounded corners and shadows** — `Rectangle::radius()` rounds the corners
+  of a rectangle, and `Rectangle::shadow()` casts a drop shadow described by
+  `Papier\Ui\Shadow`: a sharp layer, a soft stack of layers, or several
+  together. Both work on a document without a theme.
+
+- **Font families** — `Papier\Ui\FontFamily` groups the regular, bold, italic
+  and bold italic faces of one of the standard families or of a set of font
+  files. A text style names the role of a family — `body`, `heading`,
+  `mono` — and not a font.
+
+- **Elements of your own** — an element that implements
+  `Papier\Elements\Themable` is handed a `Papier\Ui\Layout\Context` before it
+  is rendered. The context gives the value behind a name of the theme — a
+  text style comes as a `Papier\Ui\TextStyle` — and measures text in the
+  font of a style.
+
+- `PdfDocument::form()` returns the form of the document, and creates and
+  attaches one the first time it is called.
+
+- Examples 34 to 38, two theme files in `examples/themes/`, and a "Themes"
+  page in the documentation.
+
+### Changed
+
+- The colour parameters of the setters listed above take a string on top of
+  what they took: they are declared `Color|string` where they were `Color`,
+  `Color|string|null` for `Table::setRowBg()`, and `Color|string|float` for
+  `FormField::setBackgroundColor()` and `setBorderColor()`. The public
+  properties `bgColor`, `textColor` and `borderColor` of `TableCell` may hold
+  a string.
+
+### Fixed
+
+- **Examples on a fresh clone** — fifteen example scripts, 01 to 08, 10 to 15
+  and `16_table_utf8_alignment.php`, create `examples/output/` before they
+  write into it, as `16_import_pages.php` and examples 17 to 33 already did.
+  Nothing in that directory is tracked, so it does not exist on a fresh
+  clone, and each of the fifteen stopped on the `RuntimeException` that
+  `PdfDocument::save()` throws when it cannot write — although the Examples
+  page of the documentation says that a script creates the directory, and
+  gives `php examples/01_hello_world.php` as the first command to run.
+
+- **The Examples page of the documentation** — three passages said what the
+  repository does not do. `tools/verify.php` does not run the examples: it
+  checks the PDFs they have already written to `examples/output/`, and
+  stops when there is none. `09_read_pdf.php` is not self-contained: it
+  writes nothing, and reads the PDF that example 02 writes. And the line
+  the page showed for `save()` was in no script.
+
+### Notes
+
+- A document without a theme is written as before. The 34 example scripts of
+  3.3.0 were run with 3.3.0 and with this version, and their 46 files
+  compared, file identifiers and dates apart: 42 are identical, the two
+  encrypted ones are identical once decrypted, and the two signed ones
+  differ by their signature, as they do between two runs of 3.3.0. A
+  document given `Theme::create()`, the empty theme, is written as one that
+  has none.
+- `FormField` is the only class this version touches that can be extended:
+  the field classes, the element classes, `TableCell`, `PdfDocument` and
+  `PdfPage` are final. A subclass of `FormField` of your own that overrides
+  `setBackgroundColor()` or `setBorderColor()` with the former parameter
+  type no longer loads, and one that already has a method named `variant()`,
+  `applyTheme()` or `themeKind()` may conflict with the new ones.
+- A name of a theme used on a document that has none throws a
+  `LogicException` when the element is added to its page; for a form field,
+  at `addFormField()`, or at the call itself once the field is placed. A
+  name the theme does not define throws an `InvalidArgumentException` that
+  lists the names it has.
+- The theme in force when an element is added to its page decides how it is
+  drawn. A running header or footer is drawn when the document is written,
+  with the theme in force then.
+- On a document whose theme has a `body` style, a `Text` or a `TextBox` that
+  names no style takes from `body` what it was not given: one that sets a
+  font and no colour is drawn in the colour of `body`.
+- Give the border of a form field a whole number of points. In the PDF
+  viewer of Chromium 156, a text field that had been typed in lost a solid
+  border of 0.5 or 0.75 point and an underline of 0.5 point, and a solid
+  border of 1.5 points came back one point wide; borders of 1 and 2 points
+  were kept. The presets give fields a border of one point. This does not
+  come from the theme: the probe set its borders with `setBorderStyle()`,
+  which 3.3.0 has. 3.3.0 itself was not tried.
+- The fonts of a theme are simple fonts with the WinAnsi encoding. Text
+  outside it still needs a font registered with `addUnicodeFont()` and given
+  to the element with `font()`.
+- A shadow is drawn with transparency, which PDF/A-1 does not allow. The
+  elements do not look at the PDF/A setting of the document, for a shadow or
+  for the `opacity()` they already had. No PDF/A validator was run on a
+  themed document.
+- Some settings are stored in a theme and read by nothing yet: the sections
+  `page`, `formats`, `link`, `header`, `footer` and `components`;
+  `spaceBefore` and `spaceAfter` of a text style; `padding` of a box
+  variant; `radius`, `height`, `paddingX`, `label` and `help` of a field
+  variant; `radius`, `paddingX` and `paddingY` of a button variant. A theme
+  gives a look to the elements that exist. It does not place them.
+- The pages of the five examples were looked at in Ghostscript, those of
+  `examples/34_theme.php` in Apple's PDFKit as well, and the first of them
+  in the PDF viewer of Chromium 156. Adobe Acrobat was not tried. The tests
+  run the theme under PHP 8.2 to 8.4; under PHP 8.1 its code is linted and
+  analysed, not run.
+
 ## [3.3.0] - 2027-01-01
 
 Appearance streams. Form fields and annotations are written with their
