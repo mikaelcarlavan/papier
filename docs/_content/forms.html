@@ -1,5 +1,5 @@
 <!-- title: Forms -->
-<!-- description: Build interactive AcroForm fields — text, checkbox, radio, combo, list, button, signature — and fill existing PDF forms with regenerated appearances. -->
+<!-- description: Build interactive AcroForm fields — text, checkbox, radio, combo, list, button, signature — written with their appearance streams, and fill existing PDF forms with regenerated appearances. -->
 <h1>Forms</h1>
 <p class="lead">An AcroForm turns a static page into an interactive document: fields the reader can type into, tick, or choose from. Papier builds forms from scratch through the <code>Papier\AcroForm</code> namespace, and fills forms in existing PDFs through <code>FormFiller</code>.</p>
 
@@ -54,6 +54,26 @@ $field-&gt;setBackgroundColor(Color::rgb(0.96, 0.96, 1.0))
       -&gt;setBorderColor(Color::gray(0.6))
       -&gt;setHighlightMode('P');   // N=none, I=invert, O=outline, P=push, T=toggle</code></pre>
 <p>Both colour setters also accept loose components: <code>setBorderColor(0.6, 0.6, 0.6)</code>.</p>
+<p>The border is one point wide and solid unless <code>setBorderStyle()</code> says otherwise. It takes a width in points, a style character and, for the dashed style, a dash pattern:</p>
+<pre><code class="language-php">$field-&gt;setBorderStyle(2);                // 2 pt solid
+$field-&gt;setBorderStyle(1, 'D', [3, 2]);   // dashed: 3 on, 2 off
+$field-&gt;setBorderStyle(1, 'U');           // a line under the field only</code></pre>
+<p>A border needs a colour: without <code>setBorderColor()</code> nothing is drawn around the field, whatever its style.</p>
+
+<h2 id="appearance-streams">Appearance streams</h2>
+<p>A viewer does not draw a field from its value. It shows the field's <strong>appearance stream</strong>, a small drawing stored with the widget. Papier writes one for every field when the document is saved, from what the field says about itself: its rectangle, its border and background, its value, and the font, size and colour of its default appearance. The form then no longer depends on what each viewer makes up. In the three viewers Papier's output was compared in — Ghostscript, poppler and Apple's PDFKit — the fields are drawn alike, on screen and in what Ghostscript renders for print.</p>
+<p>What is drawn depends on the field: the value of a text field, aligned and wrapped as the field asks; the label of the value of a combo box; the options of a list box, the selected one highlighted; a check mark or a dot for the "on" state of a check box or a radio button; the caption of a push button. A signature field that has not been signed shows its border and background.</p>
+<p>Two things follow from that:</p>
+<ul>
+<li>Text is drawn with the font the default appearance names — the field's own, or the form's (see <a href="#form-level-settings">Form-level settings</a>). When there is none, or when the name is not a font of the document, Papier falls back on Helvetica. A PDF/A document gets no fallback, since every font it uses must be embedded: there, a field whose default appearance does not name a font of the document is written without an appearance.</li>
+<li>An empty text or choice field with neither a border nor a background has nothing to show. Give it one of them if the reader should see where to type. A check box and a radio button are never left like that: without a border colour or a background they are drawn with a thin black border.</li>
+</ul>
+<p>Three switches adjust this:</p>
+<ul>
+<li>A field that already has an <code>/AP</code> entry keeps it. Papier never replaces an appearance you supply.</li>
+<li><code>$doc-&gt;generateAppearances(false)</code> writes every field and annotation exactly as it was built, with no appearance added.</li>
+<li>Every widget carries the Print flag, so a field is printed as it is shown. <code>setWidgetFlags()</code> sets the annotation flags of the widget (<code>/F</code>, the flags listed in <a href="annotations.html#flags">Annotations</a>) to something else — <code>setWidgetFlags(0)</code> for a button that should stay off the printed page.</li>
+</ul>
 
 <h2 id="values-and-flags">Values and flags</h2>
 <p>Field values are PDF objects rather than plain PHP scalars, because the correct object type depends on the field type — a text value is a string, a checkbox value is a name.</p>
@@ -65,12 +85,13 @@ $field-&gt;setDefaultValue(PdfString::text('')); // /DV — what "Reset form" re
 <p>Behavioural flags live in the <code>/Ff</code> bit field. The two most common have convenience wrappers:</p>
 <pre><code class="language-php">$field-&gt;setReadOnly()    // display the value but forbid editing
       -&gt;setRequired();   // block submission while empty</code></pre>
-<p>Anything else is set with <code>setFlags()</code>, using the constants published by each field class:</p>
+<p>Each wrapper changes its own flag and leaves the others as they are, so they can be called in any order — and so can those of the field classes, such as <code>setMultiline()</code>, <code>setPassword()</code> or <code>setMultiSelect()</code>. Pass <code>false</code> to clear a flag.</p>
+<p>Anything else is set with <code>setFlags()</code>, using the constants published by each field class. The three flags every field has are on <code>FormField</code> itself: <code>FLAG_READ_ONLY</code>, <code>FLAG_REQUIRED</code> and <code>FLAG_NO_EXPORT</code>.</p>
 <pre><code class="language-php">use Papier\AcroForm\TextField;
 
 $field-&gt;setFlags(TextField::FLAG_MULTILINE | TextField::FLAG_DO_NOT_SPELL_CHECK);</code></pre>
-<div class="warn">
-<p><code>setFlags()</code> replaces the whole flag word rather than merging into it. Combine every flag you want in a single call, and set it before calling helpers like <code>setMultiline()</code> that also touch <code>/Ff</code>.</p>
+<div class="note">
+<p><code>setFlags()</code> replaces the flags set so far, so combine every flag you want in one call — or call it first and the wrappers afterwards. One bit is never cleared: the one that makes the field what it is. A combo box stays a combo box after <code>setFlags(ComboBoxField::FLAG_EDIT)</code>, and the same goes for a push button and a radio button.</p>
 </div>
 <p>Two more inherited helpers are worth knowing: <code>setToolTip()</code> writes <code>/TU</code>, the alternate description read aloud by screen readers (see <a href="accessibility.html">Tagged PDF &amp; PDF/A</a>), and <code>setMappingName()</code> writes <code>/TM</code>, the name used when exporting form data.</p>
 
@@ -105,41 +126,56 @@ $postcode-&gt;setMaxLength(8)
 <h2 id="check-boxes">Check boxes</h2>
 <p><code>CheckBoxField</code> is a two-state button. Its "on" state is a named export value — <code>Yes</code> by default — and its "off" state is always the reserved name <code>Off</code>.</p>
 <pre><code class="language-php">use Papier\AcroForm\CheckBoxField;
+use Papier\Elements\Color;
 
 $news = new CheckBoxField('Newsletter', 'Newsletter');
-$news-&gt;setRect(140, 568, 155, 583);
+$news-&gt;setRect(140, 568, 155, 583)
+     -&gt;setBorderColor(Color::gray(0.4));
 $news-&gt;check();     // value becomes /Yes
 $news-&gt;uncheck();   // value becomes /Off</code></pre>
+<p>The box is drawn with the border and background it was given, and the check mark in the colour of the default appearance — black when there is none. A box that was given neither a border colour nor a background gets a thin black border, so that it can be seen while it is off. To lay an invisible check box over a box you draw yourself, call <code>setBorderStyle(0)</code>.</p>
 <p>The export value is what appears in submitted form data, so give it a meaningful name when the form is going to be processed:</p>
 <pre><code class="language-php">$news = new CheckBoxField('Newsletter', 'Newsletter', 'subscribed');
 $news-&gt;check();                       // value becomes /subscribed
 echo $news-&gt;getOnValue();             // 'subscribed'</code></pre>
 <div class="note">
-<p>The class name is <code>CheckBoxField</code>, with a capital <strong>B</strong>. Check boxes are square by convention and radio buttons round, but that is a viewer rendering convention, not something the field type enforces.</p>
+<p>The class name is <code>CheckBoxField</code>, with a capital <strong>B</strong>. A check box is drawn as its rectangle with a check mark in the middle, a radio button as a circle with a dot, inscribed in its rectangle: square rectangles suit both.</p>
 </div>
 
 <h2 id="radio-buttons">Radio buttons</h2>
-<p>A radio group is one <code>RadioButtonField</code> whose kids are the individual buttons. Because they share a parent, selecting one deselects the others — that mutual exclusion is a property of the field tree, not of the widgets.</p>
+<p>A radio group is one field: a <code>RadioButtonField</code> that holds the name and the value, with one <code>RadioButtonField</code> per button added to it as a kid. Because the buttons share that parent, selecting one deselects the others — the mutual exclusion is a property of the field tree, not of the widgets.</p>
 <pre><code class="language-php">use Papier\AcroForm\RadioButtonField;
+use Papier\Elements\Color;
 
-$size = new RadioButtonField('Size', 'Size');
-$size-&gt;setSelected('medium');   // the export value that starts selected
-$form-&gt;addField($size);</code></pre>
-<p>Attach the individual buttons as kids with <code>addKid()</code>, giving each its own rectangle and export value.</p>
+$size = new RadioButtonField('Size');     // the group: its name and its value
+$size-&gt;setSelected('medium');             // the export value that starts selected
+
+foreach (['small' =&gt; 140, 'medium' =&gt; 210, 'large' =&gt; 280] as $value =&gt; $x) {
+    $button = new RadioButtonField($value);   // a button is named after its export value
+    $button-&gt;setRect($x, 540, $x + 14, 554)
+           -&gt;setBorderColor(Color::gray(0.4));
+    $size-&gt;addKid($button);
+    $page-&gt;addFormField($button);         // each button sits on a page
+}
+
+$form-&gt;addField($size);                   // only the group joins the form</code></pre>
+<p>The registration is split in two here: the group is the field, so it alone goes to <code>$form-&gt;addField()</code>; the buttons are what the reader clicks, so each of them goes to <code>$page-&gt;addFormField()</code>. A button's name is its export value — the value the group takes when that button is selected, returned by <code>getExportValue()</code>. Once added to a group, a button is only a widget of it: the name, the flags and the value belong to the group.</p>
+<p>Without <code>setSelected()</code> no button starts selected. The group carries the flag <code>RadioButtonField::FLAG_NO_TOGGLE_TO_OFF</code>, which keeps the reader from clearing the selection by clicking the selected button again; <code>FLAG_RADIOS_IN_UNISON</code> makes buttons that share an export value turn on and off together.</p>
 
 <h2 id="choice-fields">Choice fields</h2>
-<p><code>ComboBoxField</code> (a drop-down) and <code>ListBoxField</code> (a scrolling list) are both choice fields. Each option has a machine value and a human label, and both classes require a call to <code>buildOpt()</code> to serialise the collected options into the <code>/Opt</code> array.</p>
+<p><code>ComboBoxField</code> (a drop-down) and <code>ListBoxField</code> (a scrolling list) are both choice fields. Each option has a machine value and a human label. The value of the field is the machine value; what the reader sees is its label.</p>
 <pre><code class="language-php">use Papier\AcroForm\ComboBoxField;
+use Papier\Objects\PdfString;
 
 $country = new ComboBoxField('Country', 'Country');
 $country-&gt;addOption('US', 'United States')
         -&gt;addOption('GB', 'United Kingdom')
         -&gt;addOption('FR', 'France')
-        -&gt;buildOpt();                        // required — writes /Opt
+        -&gt;setValue(PdfString::text('FR'));   // shown as "France"
 
 $country-&gt;setDefaultAppearance($font, 10);
 $country-&gt;setRect(140, 600, 280, 622);</code></pre>
-<p>A list box works the same way and adds multi-selection:</p>
+<p>A list box works the same way and adds multi-selection. Its options are drawn in the field, the selected one highlighted:</p>
 <pre><code class="language-php">use Papier\AcroForm\ListBoxField;
 
 $lang = new ListBoxField('Language', 'Language');
@@ -147,29 +183,40 @@ $lang-&gt;addOption('en', 'English')
      -&gt;addOption('fr', 'French')
      -&gt;addOption('de', 'German')
      -&gt;setMultiSelect(true)
-     -&gt;buildOpt();
+     -&gt;setValue(PdfString::text('en'));
 
+$lang-&gt;setDefaultAppearance($font, 10);
 $lang-&gt;setRect(375, 590, 523, 635);</code></pre>
-<div class="warn">
-<p>Call <code>buildOpt()</code> <em>after</em> the last <code>addOption()</code>. Options added afterwards will not appear in the output.</p>
-</div>
+<p>The options are written to the <code>/Opt</code> array when the document is saved; there is no need to call <code>buildOpt()</code> yourself.</p>
 <p>Combo boxes accept extra flags: <code>ComboBoxField::FLAG_EDIT</code> allows the user to type a value that is not in the list, and <code>FLAG_SORT</code> asks the viewer to sort the options alphabetically.</p>
 
 <h2 id="push-buttons">Push buttons</h2>
-<p>A <code>PushButtonField</code> holds no value — it exists purely to trigger an action. Papier does not paint the button face for you, so draw it with ordinary page elements and overlay the field:</p>
+<p>A <code>PushButtonField</code> holds no value — it exists purely to trigger an action. Its face is drawn from what the field says about it: a background, a border, and a caption written centred in the font, size and colour of the default appearance.</p>
 <pre><code class="language-php">use Papier\AcroForm\PushButtonField;
-use Papier\Elements\{Color, Rectangle, Text};
+use Papier\Elements\Color;
+
+$bold = $doc-&gt;addFont('Helvetica-Bold');
 
 $submit = new PushButtonField('Submit', 'Submit');
-$submit-&gt;setRect(310, 380, 430, 405);
+$submit-&gt;setRect(310, 380, 430, 405)
+       -&gt;setCaption('Submit Form')
+       -&gt;setDefaultAppearance($bold, 12, 1.0, 1.0, 1.0)   // white text
+       -&gt;setBackgroundColor(Color::rgb(0.2, 0.5, 0.9))
+       -&gt;setBorderColor(Color::rgb(0.1, 0.3, 0.7));
 $form-&gt;addField($submit);
-$page-&gt;addFormField($submit);
+$page-&gt;addFormField($submit);</code></pre>
+<p>A button with no caption, background or border is an invisible, clickable area. That is the way to keep a face you draw yourself with ordinary page elements: lay the bare button over it.</p>
+<p>To make the button do something, attach an action to its widget — the <code>/A</code> entry of the field's dictionary. <code>SubmitFormAction</code> posts the form data to a URL, <code>ResetFormAction</code> restores every field to its <code>/DV</code>, and <code>JavaScriptAction</code> runs a script. See <a href="navigation.html">Bookmarks &amp; navigation</a> for the full action catalogue.</p>
+<pre><code class="language-php">use Papier\Action\ResetFormAction;
 
-$page-&gt;add(
-    Rectangle::create(310, 380, 120, 25)-&gt;fill(Color::rgb(0.2, 0.5, 0.9)),
-    Text::write('Submit Form')-&gt;at(335, 390)-&gt;font($bold, 12)-&gt;color(Color::white()),
-);</code></pre>
-<p>To make the button do something, attach an action to its widget. <code>SubmitFormAction</code> posts the form data to a URL, <code>ResetFormAction</code> restores every field to its <code>/DV</code>, and <code>JavaScriptAction</code> runs a script. See <a href="navigation.html">Bookmarks &amp; navigation</a> for the full action catalogue.</p>
+$reset = new PushButtonField('Reset', 'Reset');
+$reset-&gt;setRect(440, 380, 530, 405)
+      -&gt;setCaption('Reset')
+      -&gt;setDefaultAppearance($bold, 12)
+      -&gt;setBorderColor(Color::gray(0.4));
+$reset-&gt;getDictionary()-&gt;set('A', (new ResetFormAction())-&gt;getDictionary());
+$form-&gt;addField($reset);
+$page-&gt;addFormField($reset);</code></pre>
 
 <h2 id="signature-fields">Signature fields</h2>
 <p>A <code>SignatureField</code> reserves a place for a digital signature. Created empty it is an unsigned placeholder that a signing tool can later fill:</p>
@@ -186,17 +233,13 @@ $form-&gt;setSigFlags(3);   // 1 = SignaturesExist, 2 = AppendOnly</code></pre>
 <h2 id="form-level-settings">Form-level settings</h2>
 <p>The <code>AcroForm</code> object carries defaults and document-wide switches that apply across every field.</p>
 <pre><code class="language-php">use Papier\AcroForm\AcroForm;
-use Papier\Objects\PdfDictionary;
 
 $form = new AcroForm();
-$form-&gt;setNeedAppearances(true);        // ask the viewer to render field values
-$form-&gt;setDefaultAppearance($font, 10); // fallback /DA for fields without one
-$form-&gt;setQuadding(0);                  // 0 = left, 1 = centre, 2 = right
-
-$resources = new PdfDictionary();
-$resources-&gt;set('Font', new PdfDictionary());
-$form-&gt;setDefaultResources($resources); // /DR — resources the /DA strings refer to</code></pre>
-<p><code>setNeedAppearances(true)</code> is the pragmatic choice when you are authoring a form to be filled in later: it instructs the viewer to generate appearance streams from the <code>/DA</code> string and the current value, so a field always displays correctly even if no appearance was baked in. The trade-off is that some minimal or embedded viewers ignore the flag, and a document whose appearance depends on the viewer is not suitable for archiving — see <a href="accessibility.html">Tagged PDF &amp; PDF/A</a>.</p>
+$form-&gt;setDefaultAppearance($font, 10); // /DA for the fields that have none
+$form-&gt;setQuadding(0);                  // 0 = left, 1 = centre, 2 = right</code></pre>
+<p>A field that has no default appearance or no alignment of its own takes the form's. Papier also writes on such a field what it takes from the form: Apple's PDFKit draws a text or a choice field with the entries the field carries, and leaves out those it inherits.</p>
+<p>The form's default resources (<code>/DR</code>) hold the fonts the default appearance strings refer to: a viewer needs them when the reader types. They are written for you — every font of the document that a default appearance names is added to them. <code>setDefaultResources()</code> remains for resources of your own; the fonts are added next to them, in the copy that is written.</p>
+<p><code>setNeedAppearances(true)</code> asks the viewer to build the appearance of every field itself, in place of the ones in the file. Papier does not need it, since it writes the appearances, and leaves the flag as you set it. Leave it off unless you have a reason: a viewer that honours it draws each field its own way, some minimal or embedded viewers ignore it, and a document whose appearance depends on the viewer is not suitable for archiving — see <a href="accessibility.html">Tagged PDF &amp; PDF/A</a>. The flag is deprecated in PDF 2.0.</p>
 <p><code>setCalculateOrder()</code> takes an array of field references and writes <code>/CO</code>, which fixes the order in which calculation scripts run when fields depend on each other.</p>
 
 <h2 id="filling-an-existing-form">Filling an existing form</h2>
@@ -209,7 +252,8 @@ print_r($filler-&gt;getFieldNames());   // discover what the form contains
 
 $filler-&gt;setText('name', 'Alice Example')
        -&gt;setText('email', 'alice@example.com')
-       -&gt;setCheckbox('subscribe', true);
+       -&gt;setCheckbox('subscribe', true)
+       -&gt;setCheckbox('plan', 'pro');     // a radio group: the button to select
 
 $filler-&gt;saveAs('filled.pdf');</code></pre>
 <p>Use <code>save()</code> instead when you want the PDF bytes back rather than a file on disk — handy for streaming a filled form straight to an HTTP response:</p>
@@ -219,12 +263,20 @@ file_put_contents('filled.pdf', $pdf);</code></pre>
 <table>
 <thead><tr><th>Method</th><th>Use for</th><th>Notes</th></tr></thead>
 <tbody>
-<tr><td><code>setText($name, $value)</code></td><td>Text fields</td><td>Regenerates the appearance stream from the field's <code>/DA</code></td></tr>
-<tr><td><code>setCheckbox($name, $on)</code></td><td>Check boxes, radio buttons</td><td><code>true</code> selects the on-value; pass a string to pick a specific export value</td></tr>
-<tr><td><code>setValue($name, $value)</code></td><td>Anything else</td><td>Lower-level escape hatch for choice fields and unusual types</td></tr>
+<tr><td><code>setText($name, $value)</code></td><td>Text fields, combo boxes, list boxes</td><td>Draws the appearance again with the new value; for a choice field the value is the export value of an option</td></tr>
+<tr><td><code>setCheckbox($name, $on)</code></td><td>Check boxes, radio groups</td><td><code>true</code> turns a check box on, whatever its "on" state is called in the file, and <code>false</code> turns it off; a string names the state to select — for a radio group, the export value of the button</td></tr>
+<tr><td><code>setValue($name, $value)</code></td><td>Either</td><td>Calls <code>setCheckbox()</code> for a boolean and <code>setText()</code> for anything else</td></tr>
 </tbody>
 </table>
-<p>The important detail is that <code>setText()</code> <strong>regenerates the appearance stream</strong> rather than relying on <code>/NeedAppearances</code>. The value is laid out into a form XObject using the field's own default appearance, so the filled text is visible in every viewer — including ones that ignore <code>/NeedAppearances</code>, and in print output and thumbnails.</p>
+<p>The important detail is that the appearance follows the value, rather than relying on <code>/NeedAppearances</code>. A text or a choice field has its appearance drawn again — border, background and alignment included, with the font, size and colour of its default appearance — so the filled text is in the file itself: a viewer shows it without having to draw anything of its own. A check box or a radio button is switched to the appearance of its new state.</p>
+<p>Four limits are worth knowing:</p>
+<ul>
+<li>The new value is written with the font the field names when that is one of the standard text fonts. Any other font — an embedded one above all, whose subset may lack the glyphs of the new value — is replaced by Helvetica in the appearance. Either way the text is written in Windows-1252: a character that encoding does not have is drawn as <code>?</code>, while the value itself is stored whole.</li>
+<li>A state that the field does not have leaves every box of the field off. For a radio group, <code>true</code> selects its first button.</li>
+<li>A name that is not a field of the form is ignored. See the note below.</li>
+<li>The flags of the widgets are left as the file has them: a field that was not printed before it was filled is not printed after it. That is the case of forms written by Papier 3.2.0 and earlier, whose widgets have no Print flag — write the blank form again with this version to give them one.</li>
+</ul>
+<p><code>save()</code> can be called more than once: each call starts from the file that was opened and applies every value set so far.</p>
 <div class="note">
 <p>Field names must match exactly, including case and any dotted prefix. Always call <code>getFieldNames()</code> first when working with a form you did not author.</p>
 </div>
@@ -243,8 +295,8 @@ foreach ($parser-&gt;getFormFields() as $field) {
 
 <h2 id="examples">Examples</h2>
 <ul>
-<li><code>examples/05_forms.php</code> — a complete form with text fields, check boxes, a combo box, a list box, a multiline comment area, and submit/reset buttons.</li>
-<li><code>examples/30_form_filling.php</code> — creates a blank form, fills it with <code>FormFiller</code>, and reads the values back to confirm the round trip.</li>
+<li><code>examples/05_forms.php</code> — a complete form with text fields, check boxes, a radio group, a combo box, a list box, a multiline comment area, and submit/reset buttons.</li>
+<li><code>examples/30_form_filling.php</code> — creates a blank form with text fields, a check box and a radio group, fills it with <code>FormFiller</code>, and reads the values back to confirm the round trip.</li>
 <li><code>examples/19_read_encrypted.php</code> — form fields inside an encrypted document.</li>
 </ul>
 <pre><code class="language-bash">php examples/05_forms.php

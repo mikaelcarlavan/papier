@@ -209,20 +209,25 @@ Features: column widths, header/footer rows, row/cell colours, padding, border c
 ### Interactive forms (AcroForm)
 
 ```php
-use Papier\AcroForm\{AcroForm, TextField, CheckBoxField, ComboBoxField};
+use Papier\AcroForm\{AcroForm, TextField};
+use Papier\Objects\PdfString;
 
 $form = new AcroForm();
 
-$name = new TextField('person.name');
+$name = new TextField('name');
 $name->setRect(200, 700, 400, 718)
      ->setDefaultAppearance($font, 12)
-     ->setValue('Alice');
-$form->addField($name);
+     ->setBorderColor(0.5, 0.5, 0.5)
+     ->setValue(PdfString::text('Alice'));
+$form->addField($name);       // the field belongs to the form…
+$page->addFormField($name);   // …and its widget to a page
 
 $doc->setAcroForm($form);
 ```
 
 Supported field types: `TextField`, `CheckBoxField`, `RadioButtonField`, `ComboBoxField`, `ListBoxField`, `PushButtonField`, `SignatureField`.
+
+Fields and annotations are written with their appearance streams — border, background, value, check mark — so a viewer shows what the file holds instead of drawing them its own way.
 
 ### Annotations
 
