@@ -6,6 +6,8 @@ namespace Papier\Elements;
 
 use Papier\Content\ContentStream;
 use Papier\Structure\PdfResources;
+use Papier\Ui\Layout\Context;
+use Papier\Ui\Theme;
 
 /**
  * Filled and/or stroked circle or ellipse element.
@@ -25,12 +27,15 @@ use Papier\Structure\PdfResources;
  * The centre coordinates (cx, cy) and radii (rx, ry) are in user-space
  * points.  The stroke is drawn outside the fill area.
  */
-final class Circle implements Element
+final class Circle implements Element, Themable
 {
-    private ?Color $fillColor   = null;
-    private ?Color $strokeColor = null;
-    private float  $lineWidth   = 1.0;
-    private float  $opacity     = 1.0;
+    private Color|string|null $fillColor   = null;
+    private Color|string|null $strokeColor = null;
+    private float             $lineWidth   = 1.0;
+    private float             $opacity     = 1.0;
+
+    /** The theme to draw the next render() with: set by applyTheme(), used once. */
+    private ?Context $theme = null;
 
     private function __construct(
         private readonly float $cx,
@@ -67,9 +72,10 @@ final class Circle implements Element
     /**
      * Set the fill colour.
      *
-     * @param Color $color  Interior fill colour.
+     * @param Color|string $color  Interior fill colour: a {@see Color}, `'#rrggbb'`,
+     *                             or the name of a colour of the document's theme.
      */
-    public function fill(Color $color): self
+    public function fill(Color|string $color): self
     {
         $this->fillColor = $color;
         return $this;
@@ -78,10 +84,11 @@ final class Circle implements Element
     /**
      * Set the stroke (outline) colour and line width.
      *
-     * @param Color $color      Outline colour.
-     * @param float $lineWidth  Line width in points (default 1.0).
+     * @param Color|string $color      Outline colour: a {@see Color}, `'#rrggbb'`,
+     *                                 or the name of a colour of the document's theme.
+     * @param float        $lineWidth  Line width in points (default 1.0).
      */
-    public function stroke(Color $color, float $lineWidth = 1.0): self
+    public function stroke(Color|string $color, float $lineWidth = 1.0): self
     {
         $this->strokeColor = $color;
         $this->lineWidth   = $lineWidth;
@@ -107,8 +114,21 @@ final class Circle implements Element
         return $this;
     }
 
+    public function applyTheme(Context $context): void
+    {
+        $this->theme = $context;
+    }
+
     public function render(ContentStream $cs, PdfResources $resources): void
     {
+        $context     = $this->theme;
+        $this->theme = null;
+        $paint       = static fn(Color|string $color): Color => match (true) {
+            $color instanceof Color => $color,
+            $context !== null       => $context->color($color),
+            default                 => Theme::plainColor($color),
+        };
+
         $cs->save();
         if ($this->opacity < 1.0) {
             Text::registerOpacity($this->opacity, $cs, $resources);
@@ -117,9 +137,9 @@ final class Circle implements Element
         $hasFill   = $this->fillColor   !== null;
         $hasStroke = $this->strokeColor !== null;
 
-        if ($hasFill)   { $this->fillColor->applyFill($cs); }
+        if ($hasFill)   { $paint($this->fillColor)->applyFill($cs); }
         if ($hasStroke) {
-            $this->strokeColor->applyStroke($cs);
+            $paint($this->strokeColor)->applyStroke($cs);
             $cs->setLineWidth($this->lineWidth);
         }
 

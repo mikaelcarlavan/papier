@@ -8,6 +8,8 @@ use Papier\Content\ContentStream;
 use Papier\Font\StandardFonts;
 use Papier\Objects\{PdfDictionary, PdfName, PdfReal};
 use Papier\Structure\PdfResources;
+use Papier\Ui\Layout\Context;
+use Papier\Ui\Theme;
 
 /**
  * Table element — draws a grid of rows and columns on a PDF page.
@@ -67,7 +69,7 @@ use Papier\Structure\PdfResources;
  *       ->padding(8)
  *       ->borderSides(null, null, null, false); // hide left border
  */
-final class Table implements Element
+final class Table implements Element, Themable
 {
     // ── Position ──────────────────────────────────────────────────────────────
 
@@ -99,7 +101,7 @@ final class Table implements Element
     private string $baseFontName = '';
     private float  $fontSize     = 10;
     private float  $lineHeight   = 1.3;
-    private Color  $textColor;
+    private Color|string $textColor;
     private string $textAlign    = 'left';
     private string $valign       = 'top';
 
@@ -117,8 +119,8 @@ final class Table implements Element
     private string $headerFontName  = '';
     private string $headerBaseName  = '';
     private float  $headerFontSize  = 0;
-    private ?Color $headerBg        = null;
-    private ?Color $headerTextColor = null;
+    private Color|string|null $headerBg        = null;
+    private Color|string|null $headerTextColor = null;
 
     // ── Footer style ──────────────────────────────────────────────────────────
 
@@ -126,29 +128,58 @@ final class Table implements Element
     private string $footerFontName  = '';
     private string $footerBaseName  = '';
     private float  $footerFontSize  = 0;
-    private ?Color $footerBg        = null;
-    private ?Color $footerTextColor = null;
+    private Color|string|null $footerBg        = null;
+    private Color|string|null $footerTextColor = null;
 
     // ── Row backgrounds ───────────────────────────────────────────────────────
 
-    private ?Color $rowBg    = null;
-    private ?Color $altRowBg = null;
+    private Color|string|null $rowBg    = null;
+    private Color|string|null $altRowBg = null;
 
     // ── Outer border ──────────────────────────────────────────────────────────
 
     private bool   $showBorder  = true;
-    private ?Color $borderColor = null;
+    private Color|string|null $borderColor = null;
     private float  $borderWidth = 0.5;
 
     // ── Inner border ──────────────────────────────────────────────────────────
 
     private bool   $showInnerBorder  = true;
-    private ?Color $innerBorderColor = null;
+    private Color|string|null $innerBorderColor = null;
     private float  $innerBorderWidth = 0.5;
 
     // ── Opacity ───────────────────────────────────────────────────────────────
 
     private float $opacity = 1.0;
+
+    // ── Theme ─────────────────────────────────────────────────────────────────
+
+    /**
+     * The settings that were given by a call: `font`, `textColor`,
+     * `lineHeight`, `padding`, `headerFont`, `headerBg`, `headerTextColor`,
+     * `footerFont`, `footerBg`, `footerTextColor`, `rowBg`, `altRowBg`,
+     * `border`, `innerBorder`.  What they set is not the theme's to change.
+     *
+     * @var array<string, true>
+     */
+    private array $explicit = [];
+
+    /** Name of the table variant asked for with variant(). */
+    private ?string $variant = null;
+
+    /**
+     * What the text styles of the theme add to the rows of each kind: the
+     * space after each character, and capitals.
+     *
+     * @var array<string, array{0: float, 1: bool}>
+     */
+    private array $textEffects = [];
+
+    /** The theme to draw the next render() with: set by applyTheme(), used once. */
+    private ?Context $theme = null;
+
+    /** The theme this copy is drawn with: what the colour names of the cells are looked up in. */
+    private ?Context $palette = null;
 
     // ─────────────────────────────────────────────────────────────────────────
 
@@ -263,6 +294,7 @@ final class Table implements Element
      */
     public function setCellPadding(float $padding): self
     {
+        $this->explicit['padding'] = true;
         $this->padTop = $this->padRight = $this->padBot = $this->padLeft = $padding;
         return $this;
     }
@@ -275,6 +307,7 @@ final class Table implements Element
      */
     public function setCellPaddingXY(float $horizontal, float $vertical): self
     {
+        $this->explicit['padding'] = true;
         $this->padLeft = $this->padRight = $horizontal;
         $this->padTop  = $this->padBot   = $vertical;
         return $this;
@@ -290,6 +323,7 @@ final class Table implements Element
      */
     public function setCellPaddingFull(float $top, float $right, float $bottom, float $left): self
     {
+        $this->explicit['padding'] = true;
         $this->padTop   = $top;
         $this->padRight = $right;
         $this->padBot   = $bottom;
@@ -311,17 +345,39 @@ final class Table implements Element
         $this->fontName     = $fontName;
         $this->fontSize     = $size;
         $this->baseFontName = $baseFontName;
+        $this->explicit['font'] = true;
         return $this;
     }
 
     /**
      * Set the default text colour for all data cells.
      *
-     * @param Color $color  Text colour.
+     * @param Color|string $color  Text colour: a {@see Color}, `'#rrggbb'`, or
+     *                             the name of a colour of the document's theme.
      */
-    public function setTextColor(Color $color): self
+    public function setTextColor(Color|string $color): self
     {
         $this->textColor = $color;
+        $this->explicit['textColor'] = true;
+        return $this;
+    }
+
+    /**
+     * Draw the table as a variant of the document's theme: fonts, colours,
+     * borders and padding.  What the setters of this class set wins over the
+     * variant.
+     *
+     *   Table::create(36, 755)->setColumnWidths(160, 70, 70)->variant('striped');
+     *
+     * The document needs a theme by the time the element is added to its
+     * page.  Without this call, a themed table is drawn as the theme's
+     * `default` variant when it has one.
+     *
+     * @param string $name  Name of a table variant of the theme (e.g. `'striped'`).
+     */
+    public function variant(string $name): self
+    {
+        $this->variant = $name;
         return $this;
     }
 
@@ -355,6 +411,7 @@ final class Table implements Element
     public function setLineHeight(float $multiplier): self
     {
         $this->lineHeight = $multiplier;
+        $this->explicit['lineHeight'] = true;
         return $this;
     }
 
@@ -383,28 +440,34 @@ final class Table implements Element
         $this->headerFontName = $fontName;
         $this->headerFontSize = $size;
         $this->headerBaseName = $baseFontName;
+        $this->explicit['headerFont'] = true;
         return $this;
     }
 
     /**
      * Set the background colour of header rows.
      *
-     * @param Color $color  Header background fill colour.
+     * @param Color|string $color  Header background fill colour: a {@see Color},
+     *                             `'#rrggbb'`, or the name of a colour of the
+     *                             document's theme.
      */
-    public function setHeaderBg(Color $color): self
+    public function setHeaderBg(Color|string $color): self
     {
         $this->headerBg = $color;
+        $this->explicit['headerBg'] = true;
         return $this;
     }
 
     /**
      * Set the text colour used in header rows.
      *
-     * @param Color $color  Header text colour.
+     * @param Color|string $color  Header text colour: a {@see Color}, `'#rrggbb'`,
+     *                             or the name of a colour of the document's theme.
      */
-    public function setHeaderTextColor(Color $color): self
+    public function setHeaderTextColor(Color|string $color): self
     {
         $this->headerTextColor = $color;
+        $this->explicit['headerTextColor'] = true;
         return $this;
     }
 
@@ -436,28 +499,34 @@ final class Table implements Element
         $this->footerFontName = $fontName;
         $this->footerFontSize = $size;
         $this->footerBaseName = $baseFontName;
+        $this->explicit['footerFont'] = true;
         return $this;
     }
 
     /**
      * Set the background colour of footer rows.
      *
-     * @param Color $color  Footer background fill colour.
+     * @param Color|string $color  Footer background fill colour: a {@see Color},
+     *                             `'#rrggbb'`, or the name of a colour of the
+     *                             document's theme.
      */
-    public function setFooterBg(Color $color): self
+    public function setFooterBg(Color|string $color): self
     {
         $this->footerBg = $color;
+        $this->explicit['footerBg'] = true;
         return $this;
     }
 
     /**
      * Set the text colour used in footer rows.
      *
-     * @param Color $color  Footer text colour.
+     * @param Color|string $color  Footer text colour: a {@see Color}, `'#rrggbb'`,
+     *                             or the name of a colour of the document's theme.
      */
-    public function setFooterTextColor(Color $color): self
+    public function setFooterTextColor(Color|string $color): self
     {
         $this->footerTextColor = $color;
+        $this->explicit['footerTextColor'] = true;
         return $this;
     }
 
@@ -466,22 +535,29 @@ final class Table implements Element
     /**
      * Set the default background fill for body rows.
      *
-     * @param Color|null $color  Background colour, or null for transparent.
+     * @param Color|string|null $color  Background colour — a {@see Color},
+     *                                  `'#rrggbb'`, or the name of a colour of
+     *                                  the document's theme — or null for
+     *                                  transparent.
      */
-    public function setRowBg(?Color $color): self
+    public function setRowBg(Color|string|null $color): self
     {
         $this->rowBg = $color;
+        $this->explicit['rowBg'] = true;
         return $this;
     }
 
     /**
      * Set the alternating background colour for even-numbered body rows (zebra stripes).
      *
-     * @param Color $color  Alternate row background colour.
+     * @param Color|string $color  Alternate row background colour: a {@see Color},
+     *                             `'#rrggbb'`, or the name of a colour of the
+     *                             document's theme.
      */
-    public function setAltRowBg(Color $color): self
+    public function setAltRowBg(Color|string $color): self
     {
         $this->altRowBg = $color;
+        $this->explicit['altRowBg'] = true;
         return $this;
     }
 
@@ -490,14 +566,16 @@ final class Table implements Element
     /**
      * Configure the outer border of the table.
      *
-     * @param Color $color  Border colour.
-     * @param float $width  Line width in points (default 0.5).
+     * @param Color|string $color  Border colour: a {@see Color}, `'#rrggbb'`, or
+     *                             the name of a colour of the document's theme.
+     * @param float        $width  Line width in points (default 0.5).
      */
-    public function setBorder(Color $color, float $width = 0.5): self
+    public function setBorder(Color|string $color, float $width = 0.5): self
     {
         $this->showBorder  = true;
         $this->borderColor = $color;
         $this->borderWidth = $width;
+        $this->explicit['border'] = true;
         return $this;
     }
 
@@ -507,14 +585,16 @@ final class Table implements Element
      * When not called, inner borders inherit the outer border's colour and
      * width.
      *
-     * @param Color $color  Grid line colour.
-     * @param float $width  Line width in points.
+     * @param Color|string $color  Grid line colour: a {@see Color}, `'#rrggbb'`,
+     *                             or the name of a colour of the document's theme.
+     * @param float        $width  Line width in points.
      */
-    public function setInnerBorder(Color $color, float $width = 0.5): self
+    public function setInnerBorder(Color|string $color, float $width = 0.5): self
     {
         $this->showInnerBorder  = true;
         $this->innerBorderColor = $color;
         $this->innerBorderWidth = $width;
+        $this->explicit['innerBorder'] = true;
         return $this;
     }
 
@@ -522,6 +602,7 @@ final class Table implements Element
     public function noBorder(): self
     {
         $this->showBorder = false;
+        $this->explicit['border'] = true;
         return $this;
     }
 
@@ -529,6 +610,7 @@ final class Table implements Element
     public function noInnerBorder(): self
     {
         $this->showInnerBorder = false;
+        $this->explicit['innerBorder'] = true;
         return $this;
     }
 
@@ -549,8 +631,23 @@ final class Table implements Element
 
     // ── Rendering ─────────────────────────────────────────────────────────────
 
+    public function applyTheme(Context $context): void
+    {
+        $this->theme = $context;
+    }
+
     public function render(ContentStream $cs, PdfResources $resources): void
     {
+        $context     = $this->theme;
+        $this->theme = null;
+        if ($context !== null) {
+            $this->themed($context)->render($cs, $resources);
+            return;
+        }
+
+        if ($this->variant !== null) {
+            Theme::needed('table variant', $this->variant);
+        }
         if (empty($this->rows)) {
             return;
         }
@@ -732,9 +829,11 @@ final class Table implements Element
         $rowType        = $this->rowType($r);
         [$fName, $fSize, $fBase, $lh] = $this->resolveCellFont($cell, $rowType);
         [$pT, $pR, $pB, $pL]          = $this->resolveCellPadding($cell);
+        [$tracking, $uppercase]       = $this->textEffects[$rowType] ?? [0.0, false];
         $cellW  = $this->spanWidth($colW, $cell->gridCol, $cell->colspan);
         $innerW = $cellW - $pL - $pR;
-        $lines  = $this->wrapText($cell->text, max(1, $innerW), $fName, $fBase, $fSize);
+        $text   = $uppercase ? mb_strtoupper($cell->text, 'UTF-8') : $cell->text;
+        $lines  = $this->wrapText($text, max(1, $innerW), $fName, $fBase, $fSize, $tracking);
         $leading = $fSize * $lh;
         return $pT + count($lines) * $leading + $pB;
     }
@@ -821,13 +920,27 @@ final class Table implements Element
     /** Resolve the row background colour. */
     private function resolveRowBg(string $rowType, int $bodyIdx): ?Color
     {
-        return match ($rowType) {
+        return $this->paint(match ($rowType) {
             self::ROW_HEADER => $this->headerBg,
             self::ROW_FOOTER => $this->footerBg,
             default => $this->altRowBg !== null
                 ? (($bodyIdx % 2 === 1) ? $this->altRowBg : $this->rowBg)
                 : $this->rowBg,
-        };
+        });
+    }
+
+    /**
+     * The colour a setting stands for: a {@see Color} as it is, `'#rrggbb'`
+     * as the colour it writes, and a name as the colour of the theme the
+     * table is drawn with.  Null — and, under a theme, `'none'` — is no
+     * colour.
+     */
+    private function paint(Color|string|null $color): ?Color
+    {
+        if ($color === null || $color instanceof Color) {
+            return $color;
+        }
+        return $this->palette !== null ? $this->palette->paint($color) : Theme::plainColor($color);
     }
 
     /** Compute the X position of the left edge of column $c. */
@@ -874,7 +987,8 @@ final class Table implements Element
         // Draw per-cell background overrides (may span multiple rows/cols)
         foreach ($grid as $r => $rowCells) {
             foreach ($rowCells as $c => $cell) {
-                if ($cell->bgColor === null) {
+                $cellBg = $this->paint($cell->bgColor);
+                if ($cellBg === null) {
                     continue;
                 }
                 $cx = $this->colX($colW, $c);
@@ -882,7 +996,7 @@ final class Table implements Element
                 $cw = $this->spanWidth($colW, $c, $cell->colspan);
                 $ch = $this->spanHeight($rowH, $r, $cell->rowspan);
                 $cs->save();
-                $cell->bgColor->applyFill($cs);
+                $cellBg->applyFill($cs);
                 $cs->rectangle($cx, $cy - $ch, $cw, $ch)->fill();
                 $cs->restore();
             }
@@ -922,20 +1036,24 @@ final class Table implements Element
         [$fName, $fSize, $fBase, $lhMul] = $this->resolveCellFont($cell, $rowType);
         [$pT, $pR, $pB, $pL]            = $this->resolveCellPadding($cell);
 
-        $textColor = $cell->textColor
-            ?? match ($rowType) {
+        $textColor = $this->paint($cell->textColor)
+            ?? $this->paint(match ($rowType) {
                 self::ROW_HEADER => $this->headerTextColor,
                 self::ROW_FOOTER => $this->footerTextColor,
                 default          => null,
-            }
-            ?? $this->textColor;
+            })
+            ?? $this->paint($this->textColor)
+            ?? Color::black();
+
+        [$tracking, $uppercase] = $this->textEffects[$rowType] ?? [0.0, false];
+        $text = $uppercase ? mb_strtoupper($cell->text, 'UTF-8') : $cell->text;
 
         $align  = $cell->align  !== '' ? $cell->align  : $this->textAlign;
         $valign = $cell->valign !== '' ? $cell->valign : $this->valign;
 
         $innerW  = max(1, $cw - $pL - $pR);
         $leading = $fSize * $lhMul;
-        $lines   = $this->wrapText($cell->text, $innerW, $fName, $fBase, $fSize);
+        $lines   = $this->wrapText($text, $innerW, $fName, $fBase, $fSize, $tracking);
 
         // Vertical alignment: compute Y of first baseline
         $nLines      = count($lines);
@@ -958,6 +1076,10 @@ final class Table implements Element
         $cs->beginText();
         $textColor->applyFill($cs);
         $cs->setFont($fName, $fSize);
+        if ($tracking !== 0.0) {
+            // Restored with the clip, by the restore() that closes the cell.
+            $cs->setCharSpacing($tracking);
+        }
 
         $bottomLimit = $cy - $ch + $pB;
 
@@ -967,7 +1089,7 @@ final class Table implements Element
             }
             $tx = $cx + $pL;
             if ($align !== 'left' && $line !== '') {
-                $lineW = $this->measureWidth($line, $fName, $fBase, $fSize);
+                $lineW = $this->measureWidth($line, $fName, $fBase, $fSize, $tracking);
                 $tx   += match ($align) {
                     'right'  => $innerW - $lineW,
                     'center' => ($innerW - $lineW) / 2.0,
@@ -1008,8 +1130,8 @@ final class Table implements Element
         float $totalH,
     ): void {
         $numRows     = count($this->rows);
-        $outerColor  = $this->borderColor ?? Color::gray(0.4);
-        $innerColor  = $this->innerBorderColor ?? $outerColor;
+        $outerColor  = $this->paint($this->borderColor) ?? Color::gray(0.4);
+        $innerColor  = $this->paint($this->innerBorderColor) ?? $outerColor;
         $outerW      = $this->borderWidth;
         $innerW      = $this->innerBorderWidth;
 
@@ -1107,7 +1229,7 @@ final class Table implements Element
         float     $outerW,
         float     $innerW,
     ): array {
-        $color = $cell->borderColor ?? ($isEdge ? $outerColor : $innerColor);
+        $color = $this->paint($cell->borderColor) ?? ($isEdge ? $outerColor : $innerColor);
         $width = $cell->borderWidth >= 0 ? $cell->borderWidth : ($isEdge ? $outerW : $innerW);
         return [$color, $width];
     }
@@ -1119,7 +1241,7 @@ final class Table implements Element
     /**
      * @return string[]
      */
-    private function wrapText(string $text, float $maxWidth, string $fontName, string $baseFontName, float $size): array
+    private function wrapText(string $text, float $maxWidth, string $fontName, string $baseFontName, float $size, float $tracking = 0.0): array
     {
         $lines = [];
         foreach (explode("\n", $text) as $para) {
@@ -1131,7 +1253,7 @@ final class Table implements Element
             $current = '';
             foreach ($words as $word) {
                 $candidate = $current === '' ? $word : "$current $word";
-                if ($this->measureWidth($candidate, $fontName, $baseFontName, $size) <= $maxWidth) {
+                if ($this->measureWidth($candidate, $fontName, $baseFontName, $size, $tracking) <= $maxWidth) {
                     $current = $candidate;
                 } else {
                     if ($current !== '') {
@@ -1158,16 +1280,130 @@ final class Table implements Element
      *   3. Heuristic fallback — but on the Windows-1252 byte form actually
      *      rendered, so multi-byte UTF-8 glyphs are not over-counted.
      */
-    private function measureWidth(string $text, string $fontName, string $baseFontName, float $size): float
+    private function measureWidth(string $text, string $fontName, string $baseFontName, float $size, float $tracking = 0.0): float
     {
+        // Letter spacing, which only a text style of a theme sets, follows
+        // every character but the last one of a line.
+        $spacing = $tracking !== 0.0 ? $tracking * max(0, mb_strlen($text, 'UTF-8') - 1) : 0.0;
+
         $font = $this->renderResources?->getFontMetrics($fontName);
         if ($font !== null) {
-            return $font->stringWidth($text, $size);
+            return $font->stringWidth($text, $size) + $spacing;
         }
         if ($baseFontName !== '' && StandardFonts::isStandard($baseFontName)) {
-            return StandardFonts::stringWidth($text, $baseFontName, $size);
+            return StandardFonts::stringWidth($text, $baseFontName, $size) + $spacing;
         }
         $encoded = \Papier\Font\Encoding\WinAnsiEncoding::fromUtf8($text);
-        return strlen($encoded) * $size * 0.55;
+        return strlen($encoded) * $size * 0.55 + $spacing;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Theme
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * This table with what the theme gives it: a copy that takes from the
+     * variant what no setter was called for, so that the element itself stays
+     * as it was set.
+     */
+    private function themed(Context $context): self
+    {
+        $copy          = clone $this;
+        $copy->palette = $context;
+        $copy->variant = null;
+        $variant       = $context->variant('table', $this->variant);
+        $given         = $this->explicit;
+
+        if (isset($variant['text'])) {
+            $style = $context->style($variant['text']);
+            if (!isset($given['font'])) {
+                $copy->fontName     = $context->fontName($style);
+                $copy->fontSize     = $style->size;
+                $copy->baseFontName = '';
+            }
+            if (!isset($given['textColor'])) {
+                $copy->textColor = $style->color;
+            }
+            if (!isset($given['lineHeight'])) {
+                $copy->lineHeight = $style->lineHeight;
+            }
+            $copy->textEffects[self::ROW_BODY] = [$style->tracking, $style->uppercase];
+        }
+
+        if (isset($variant['headerText'])) {
+            $style = $context->style($variant['headerText']);
+            if (!isset($given['headerFont'])) {
+                $copy->headerFontName = $context->fontName($style);
+                $copy->headerFontSize = $style->size;
+                $copy->headerBaseName = '';
+            }
+            if (!isset($given['headerTextColor'])) {
+                $copy->headerTextColor = $style->color;
+            }
+            $copy->textEffects[self::ROW_HEADER] = [$style->tracking, $style->uppercase];
+        }
+        if (!isset($given['headerTextColor']) && isset($variant['headerColor'])) {
+            $copy->headerTextColor = $variant['headerColor'];
+        }
+        if (!isset($given['headerBg']) && isset($variant['headerBg'])) {
+            $copy->headerBg = $variant['headerBg'];
+        }
+
+        if (isset($variant['footerText'])) {
+            $style = $context->style($variant['footerText']);
+            if (!isset($given['footerFont'])) {
+                $copy->footerFontName = $context->fontName($style);
+                $copy->footerFontSize = $style->size;
+                $copy->footerBaseName = '';
+            }
+            if (!isset($given['footerTextColor'])) {
+                $copy->footerTextColor = $style->color;
+            }
+            $copy->textEffects[self::ROW_FOOTER] = [$style->tracking, $style->uppercase];
+        }
+        if (!isset($given['footerBg']) && isset($variant['footerBg'])) {
+            $copy->footerBg = $variant['footerBg'];
+        }
+
+        if (!isset($given['rowBg']) && isset($variant['rowBg'])) {
+            $copy->rowBg = $variant['rowBg'];
+        }
+        if (!isset($given['altRowBg']) && isset($variant['altRowBg'])) {
+            $copy->altRowBg = $variant['altRowBg'];
+        }
+        // An alternate background that is 'none' is no striping at all.
+        if (is_string($copy->altRowBg) && $context->paint($copy->altRowBg) === null) {
+            $copy->altRowBg = null;
+        }
+
+        if (!isset($given['border'])) {
+            if (isset($variant['border'])) {
+                $copy->borderColor = $variant['border'];
+            }
+            if (isset($variant['borderWidth'])) {
+                $copy->borderWidth = $context->border($variant['borderWidth']);
+                $copy->showBorder  = $copy->borderWidth > 0.0;
+            }
+        }
+        if (!isset($given['innerBorder'])) {
+            if (isset($variant['innerBorder'])) {
+                $copy->innerBorderColor = $variant['innerBorder'];
+            }
+            if (isset($variant['innerBorderWidth'])) {
+                $copy->innerBorderWidth = $context->border($variant['innerBorderWidth']);
+                $copy->showInnerBorder  = $copy->innerBorderWidth > 0.0;
+            }
+        }
+
+        if (!isset($given['padding'])) {
+            if (isset($variant['paddingX'])) {
+                $copy->padLeft = $copy->padRight = $context->space($variant['paddingX']);
+            }
+            if (isset($variant['paddingY'])) {
+                $copy->padTop = $copy->padBot = $context->space($variant['paddingY']);
+            }
+        }
+
+        return $copy;
     }
 }

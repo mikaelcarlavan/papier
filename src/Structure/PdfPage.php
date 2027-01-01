@@ -8,6 +8,7 @@ use Papier\AcroForm\FormField;
 use Papier\Content\ContentStream;
 use Papier\Elements\AnnotationProvider;
 use Papier\Elements\Element;
+use Papier\Elements\Themable;
 use Papier\Objects\{PdfArray, PdfDictionary, PdfIndirectReference, PdfInteger, PdfName, PdfObject, PdfReal, PdfStream};
 
 /**
@@ -79,6 +80,9 @@ final class PdfPage
 
     /** @var FormField[] */
     private array $formFields = [];
+
+    /** @var (\Closure(): ?\Papier\Ui\Layout\Context)|null  Gives the theme in force, when the document has one. */
+    private ?\Closure $themeResolver = null;
 
     /**
      * @param float $width   Page width in points (default A4).
@@ -263,15 +267,24 @@ final class PdfPage
      *       Rectangle::create(72, 60, 451, 2)->fill(Color::gray(0.8)),
      *   );
      *
+     * When the document has a theme, an element that implements
+     * {@see Themable} is handed it first: the theme in force when the element
+     * is added is the one it is drawn with.
+     *
      * @param Element ...$elements  One or more elements to render.
      */
     public function add(Element ...$elements): static
     {
+        $context = $this->themeResolver !== null ? ($this->themeResolver)() : null;
+
         foreach ($elements as $element) {
             $cs = new ContentStream();
             // Let the content stream resolve fonts so it can encode shown text
             // correctly (single-byte for simple fonts, two-byte for Type 0).
             $cs->setFontResolver(fn (string $name): ?\Papier\Font\Font => $this->resources->getFontMetrics($name));
+            if ($context !== null && $element instanceof Themable) {
+                $element->applyTheme($context);
+            }
             $element->render($cs, $this->resources);
             $this->contentStreams[] = $cs;
 
@@ -323,6 +336,21 @@ final class PdfPage
         return $this->resources;
     }
 
+    /**
+     * Install the way to ask for the theme in force: a function that returns
+     * the rendering context of this page, or null when the document has no
+     * theme.
+     *
+     * @internal  Used by {@see \Papier\PdfDocument}.
+     *
+     * @param \Closure(): ?\Papier\Ui\Layout\Context $resolver
+     */
+    public function setThemeResolver(\Closure $resolver): static
+    {
+        $this->themeResolver = $resolver;
+        return $this;
+    }
+
     // ── Annotations ────────────────────────���────────────────────────────��─────
 
     /**
@@ -359,11 +387,16 @@ final class PdfPage
      * carries a `/Subtype /Widget` entry.  The writer includes the field in
      * both the page `/Annots` array and the AcroForm `/Fields` array.
      *
+     * When the document has a theme, the field takes from it the colours,
+     * the border and the font that it was not given itself.
+     *
      * @param FormField $field  The form field (text field, check box, etc.).
      */
     public function addFormField(FormField $field): static
     {
         $this->formFields[] = $field;
+
+        $field->applyTheme($this->themeResolver !== null ? ($this->themeResolver)() : null);
         return $this;
     }
 

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Papier\Elements;
 
 use Papier\Content\ContentStream;
-use Papier\Font\StandardFonts;
+use Papier\Font\{Font, StandardFonts};
 use Papier\Structure\PdfResources;
+use Papier\Ui\Layout\Context;
+use Papier\Ui\Theme;
 
 /**
  * Multi-line word-wrapped text element.
@@ -32,19 +34,48 @@ use Papier\Structure\PdfResources;
  * If `$height` is 0, the box is unconstrained vertically and all lines are
  * rendered.  If it is positive, lines that exceed the box are silently
  * clipped.
+ *
+ * When the document has a theme ({@see \Papier\PdfDocument::theme()}), the
+ * box takes its font, size, line height, alignment and colour from a text
+ * style of the theme — the one named with {@see self::style()}, or `body` —
+ * and its lines are measured with the real widths of that font:
+ *
+ *   TextBox::write($notes)->at(72, 700)->size(400)->style('small');
+ *
+ * What `font()`, `lineHeight()`, `align()` and `color()` set always wins over
+ * the style.
  */
-final class TextBox implements Element
+final class TextBox implements Element, Themable
 {
-    private float  $x            = 0;
-    private float  $y            = 0;
-    private float  $width        = 400;
-    private float  $height       = 0;     // 0 = unconstrained
-    private string $fontName     = 'F1';
-    private string $baseFontName = '';    // for AFM metrics
-    private float  $fontSize     = 12;
-    private float  $lineHeight   = 1.2;  // multiplier of fontSize
-    private string $align        = 'left';
-    private Color  $color;
+    private float        $x            = 0;
+    private float        $y            = 0;
+    private float        $width        = 400;
+    private float        $height       = 0;     // 0 = unconstrained
+    private string       $fontName     = 'F1';
+    private string       $baseFontName = '';    // for AFM metrics
+    private float        $fontSize     = 12;
+    private float        $lineHeight   = 1.2;  // multiplier of fontSize
+    private string       $align        = 'left';
+    private Color|string $color;
+
+    /** Which of font(), lineHeight(), align() and color() were called: what they set is not the theme's to change. */
+    private bool $fontSet       = false;
+    private bool $lineHeightSet = false;
+    private bool $alignSet      = false;
+    private bool $colorSet      = false;
+
+    /** Name of the text style asked for with style(). */
+    private ?string $style = null;
+
+    /** From the text style: space added after each character, and capitals. */
+    private float $tracking  = 0.0;
+    private bool  $uppercase = false;
+
+    /** The font of the text style, which measures the lines. */
+    private ?Font $metrics = null;
+
+    /** The theme to draw the next render() with: set by applyTheme(), used once. */
+    private ?Context $theme = null;
 
     private function __construct(private readonly string $text)
     {
@@ -107,6 +138,24 @@ final class TextBox implements Element
         $this->fontName     = $fontName;
         $this->fontSize     = $size;
         $this->baseFontName = $baseFontName;
+        $this->fontSet      = true;
+        return $this;
+    }
+
+    /**
+     * Write the text in a text style of the document's theme: its font, size,
+     * line height, alignment and colour, in capitals and with letter spacing
+     * when the style has them.
+     *
+     * The document needs a theme by the time the element is added to its
+     * page.  Without this call, a themed box is written in the `body` style
+     * when the theme has one.
+     *
+     * @param string $name  Name of a text style of the theme (e.g. `'small'`).
+     */
+    public function style(string $name): self
+    {
+        $this->style = $name;
         return $this;
     }
 
@@ -117,7 +166,8 @@ final class TextBox implements Element
      */
     public function lineHeight(float $multiplier): self
     {
-        $this->lineHeight = $multiplier;
+        $this->lineHeight    = $multiplier;
+        $this->lineHeightSet = true;
         return $this;
     }
 
@@ -128,18 +178,22 @@ final class TextBox implements Element
      */
     public function align(string $align): self
     {
-        $this->align = $align;
+        $this->align    = $align;
+        $this->alignSet = true;
         return $this;
     }
 
     /**
      * Set the text colour.
      *
-     * @param Color $color  Any {@see Color} value.
+     * @param Color|string $color  Any {@see Color} value, or a string:
+     *                             `'#rrggbb'`, or the name of a colour of the
+     *                             document's theme.
      */
-    public function color(Color $color): self
+    public function color(Color|string $color): self
     {
-        $this->color = $color;
+        $this->color    = $color;
+        $this->colorSet = true;
         return $this;
     }
 
@@ -152,23 +206,43 @@ final class TextBox implements Element
      */
     public function rgb(float $r, float $g, float $b): self
     {
-        $this->color = Color::rgb($r, $g, $b);
+        $this->color    = Color::rgb($r, $g, $b);
+        $this->colorSet = true;
         return $this;
+    }
+
+    public function applyTheme(Context $context): void
+    {
+        $this->theme = $context;
     }
 
     public function render(ContentStream $cs, PdfResources $resources): void
     {
+        $context     = $this->theme;
+        $this->theme = null;
+        if ($context !== null) {
+            $this->themed($context)->render($cs, $resources);
+            return;
+        }
+
+        if ($this->style !== null) {
+            Theme::needed('text style', $this->style);
+        }
+        $text     = $this->uppercase ? mb_strtoupper($this->text, 'UTF-8') : $this->text;
         $leading  = $this->fontSize * $this->lineHeight;
-        $lines    = $this->wrapText($this->text, $this->width);
+        $lines    = $this->wrapText($text, $this->width);
         $maxLines = $this->height > 0
             ? (int) floor($this->height / $leading)
             : PHP_INT_MAX;
         $curY = $this->y;
 
         $cs->beginText();
-        $this->color->applyFill($cs);
+        ($this->color instanceof Color ? $this->color : Theme::plainColor($this->color))->applyFill($cs);
         $cs->setFont($this->fontName, $this->fontSize)
            ->setTextLeading($leading);
+        if ($this->tracking !== 0.0) {
+            $cs->setCharSpacing($this->tracking);
+        }
 
         foreach (array_slice($lines, 0, $maxLines) as $line) {
             $offsetX = $this->x;
@@ -187,7 +261,46 @@ final class TextBox implements Element
             $curY -= $leading;
         }
 
+        if ($this->tracking !== 0.0) {
+            // The text state outlives the text object: leave none of it behind.
+            $cs->setCharSpacing(0.0);
+        }
         $cs->endText();
+    }
+
+    /**
+     * This box with what the theme gives it: a copy in which every name is
+     * replaced by its value, so that the element itself stays as it was set.
+     */
+    private function themed(Context $context): self
+    {
+        $copy  = clone $this;
+        $style = $this->style !== null
+            ? $context->style($this->style)
+            : ($context->theme()->hasText('body') ? $context->style('body') : null);
+
+        if ($style !== null) {
+            if (!$this->fontSet) {
+                $copy->fontName     = $context->fontName($style);
+                $copy->fontSize     = $style->size;
+                $copy->baseFontName = '';
+                $copy->metrics      = $context->font($style);
+            }
+            if (!$this->lineHeightSet) {
+                $copy->lineHeight = $style->lineHeight;
+            }
+            if (!$this->alignSet) {
+                $copy->align = $style->align;
+            }
+            if (!$this->colorSet) {
+                $copy->color = $style->color;
+            }
+            $copy->tracking  = $style->tracking;
+            $copy->uppercase = $style->uppercase;
+        }
+        $copy->style = null;
+        $copy->color = $context->color($copy->color);
+        return $copy;
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────
@@ -235,9 +348,14 @@ final class TextBox implements Element
      */
     private function measureWidth(string $text): float
     {
-        if ($this->baseFontName !== '' && StandardFonts::isStandard($this->baseFontName)) {
-            return StandardFonts::stringWidth($text, $this->baseFontName, $this->fontSize);
+        $spacing = $this->tracking !== 0.0 ? $this->tracking * max(0, mb_strlen($text, 'UTF-8') - 1) : 0.0;
+
+        if ($this->metrics !== null) {
+            return $this->metrics->stringWidth($text, $this->fontSize) + $spacing;
         }
-        return strlen($text) * $this->fontSize * 0.55;
+        if ($this->baseFontName !== '' && StandardFonts::isStandard($this->baseFontName)) {
+            return StandardFonts::stringWidth($text, $this->baseFontName, $this->fontSize) + $spacing;
+        }
+        return strlen($text) * $this->fontSize * 0.55 + $spacing;
     }
 }
