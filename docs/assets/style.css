@@ -245,6 +245,7 @@ a:hover { text-decoration: underline; }
 main { min-width: 0; padding: 8px 44px 80px; }
 
 .content { max-width: 760px; }
+.content img { max-width: 100%; height: auto; }
 
 .toc {
   position: sticky; top: var(--topbar-h);

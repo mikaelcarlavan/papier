@@ -65,7 +65,8 @@ $page-&gt;add(
 <tr><td><code>Text::write(string $text)</code></td><td>Create the element</td></tr>
 <tr><td><code>at(float $x, float $y)</code></td><td>Baseline origin in points</td></tr>
 <tr><td><code>font(string $fontName, float $size)</code></td><td>Resource name from <code>addFont()</code>, size in points</td></tr>
-<tr><td><code>color(Color $color)</code></td><td>Fill colour</td></tr>
+<tr><td><code>style(string $name)</code></td><td>A <a href="#text-styles">text style</a> of the document's theme</td></tr>
+<tr><td><code>color(Color|string $color)</code></td><td>Fill colour</td></tr>
 <tr><td><code>rgb(float $r, float $g, float $b)</code></td><td>Shorthand for an RGB fill colour</td></tr>
 <tr><td><code>opacity(float $opacity)</code></td><td>Fill alpha from 0 to 1</td></tr>
 </tbody>
@@ -91,6 +92,8 @@ Color::white();</code></pre>
 
 <p>Choose CMYK when the document is destined for a commercial press and the colours must be specified in ink rather than light; otherwise RGB is both smaller to encode and what screen readers expect.</p>
 
+<p>The colour setters of the elements also take a string: <code>-&gt;color('#e74c3c')</code>, or the three-digit form <code>'#e43'</code>. On a document that has a <a href="themes.html">theme</a>, the string may be the name of one of its colours instead — <code>-&gt;color('primary')</code>.</p>
+
 <h2 id="the-textbox-element">The TextBox element</h2>
 <p><code>TextBox</code> lays a paragraph out inside a bounding width, breaking lines at word boundaries. Use it whenever the text is long enough that you cannot predict where it ends — which is to say, whenever the content is data rather than a label.</p>
 
@@ -113,12 +116,13 @@ $page-&gt;add(
 <thead><tr><th>Method</th><th>Purpose</th></tr></thead>
 <tbody>
 <tr><td><code>TextBox::write(string $text)</code></td><td>Create the element</td></tr>
-<tr><td><code>at(float $x, float $y)</code></td><td>Top-left corner of the box</td></tr>
+<tr><td><code>at(float $x, float $y)</code></td><td>Left edge of the box, and baseline of its first line</td></tr>
 <tr><td><code>size(float $width, float $height = 0)</code></td><td>Wrap width; height 0 means unbounded</td></tr>
 <tr><td><code>font(string $fontName, float $size, string $baseFontName = '')</code></td><td>Font, size, and optional metrics hint</td></tr>
+<tr><td><code>style(string $name)</code></td><td>A <a href="#text-styles">text style</a> of the document's theme</td></tr>
 <tr><td><code>lineHeight(float $multiplier)</code></td><td>Line spacing as a multiple of font size</td></tr>
 <tr><td><code>align(string $align)</code></td><td><code>'left'</code>, <code>'center'</code> or <code>'right'</code></td></tr>
-<tr><td><code>color(Color $color)</code> / <code>rgb(…)</code></td><td>Text colour</td></tr>
+<tr><td><code>color(Color|string $color)</code> / <code>rgb(…)</code></td><td>Text colour</td></tr>
 </tbody>
 </table>
 
@@ -129,6 +133,22 @@ $page-&gt;add(
 </div>
 
 <p>A height of <code>0</code> lets the paragraph run as long as it needs. Giving a real height clips the text to the box, which is what you want in fixed-layout designs where overflow must not collide with the next block. See <code>examples/02_text_formatting.php</code>.</p>
+
+<h2 id="text-styles">Text styles from a theme</h2>
+<p>On a document that has a <a href="themes.html">theme</a>, a text names a style in place of a font, a size and a colour. The theme registers the font itself, the first time a style needs it.</p>
+
+<pre><code class="language-php">use Papier\Ui\Theme;
+
+$doc-&gt;theme(Theme::default());
+
+$page-&gt;add(
+    Text::write('Quarterly Report')-&gt;at(72, 700)-&gt;style('h1'),
+    TextBox::write('Figures for the first quarter, by category and by region.')
+        -&gt;at(72, 676)-&gt;size(451)-&gt;style('lead'),
+    Text::write('Written in the body style: it names none.')-&gt;at(72, 640),
+);</code></pre>
+
+<p>A <code>TextBox</code> takes its line height and its alignment from the style as well, and breaks its lines with the widths of the style's font. What <code>font()</code>, <code>color()</code>, <code>lineHeight()</code> and <code>align()</code> set wins over the style. <a href="themes.html#text-styles">Themes</a> lists the styles of the default theme and shows how to define your own.</p>
 
 <h2 id="embedded-fonts">Embedded TrueType and OpenType fonts</h2>
 <p>Pass a file path to <code>addFont()</code> and Papier parses the font binary, extracts the PostScript name from its <code>name</code> table, reads metrics from <code>hhea</code>, <code>OS/2</code> and <code>hmtx</code>, and embeds the font program as a <code>FontFile2</code> stream.</p>

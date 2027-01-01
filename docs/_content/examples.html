@@ -1,5 +1,5 @@
 <!-- title: Examples -->
-<!-- description: Thirty-four runnable scripts in examples/ covering every feature of Papier, from hello world to signatures, and how to run and verify them. -->
+<!-- description: Thirty-nine runnable scripts in examples/ covering every feature of Papier, from hello world to signatures, and how to run and verify them. -->
 <h1>Examples</h1>
 <p class="lead">The <code>examples/</code> directory contains runnable, self-contained scripts — one per feature area. They are the fastest way to see a working call sequence, and they double as the library's integration test suite.</p>
 
@@ -8,9 +8,9 @@
 <pre><code class="language-bash">composer install
 php examples/01_hello_world.php</code></pre>
 <p>Each script prints what it created and writes its output to <code>examples/output/</code>, creating that directory if it does not exist. Nothing is written anywhere else, so you can delete <code>examples/output/</code> at any time to start clean.</p>
-<p>Some scripts also print diagnostics rather than only producing a file. Example 17 reports the size difference between a classic and a compressed build; example 18 proves that the original bytes survive an incremental update unchanged; example 29 prints the text it extracted so you can compare it to what was written.</p>
+<p>Some scripts also print diagnostics rather than only producing a file. Example 17 reports the size difference between a classic and a compressed build; example 18 proves that the original bytes survive an incremental update unchanged; example 29 prints the text it extracted so you can compare it to what was written; example 36 writes the default theme out as a JSON file next to its PDFs.</p>
 <div class="note">
-  <p>Examples 15, 20 and 21 embed font files. <code>Lato-Regular.ttf</code> ships in <code>examples/</code>; the CJK examples fall back gracefully if a system CJK font is not found, so they still run on a bare machine.</p>
+  <p>Examples 15, 20, 21, 34, 36 and 38 embed font files. <code>Lato-Regular.ttf</code> ships in <code>examples/</code>; the CJK examples fall back gracefully if a system CJK font is not found, so they still run on a bare machine.</p>
 </div>
 
 <h2 id="verifying-the-output">Verifying the output</h2>
@@ -34,6 +34,19 @@ $issues = PdfAValidator::validate($pdfBytes);   // [] means structurally conform
   </tbody>
 </table>
 <p>Start here, then read <a href="quickstart.html">Quickstart</a> and <a href="documents.html">Documents</a>.</p>
+
+<h2 id="themes">Themes</h2>
+<table>
+  <thead><tr><th>File</th><th>Demonstrates</th></tr></thead>
+  <tbody>
+    <tr><td><code>34_theme.php</code></td><td>One page drawn three times — under the default theme, under a client's theme made by changing a few of its values, and under the <code>editorial</code> preset: text styles, boxes, a table, form fields, and values given by name.</td></tr>
+    <tr><td><code>35_themed_invoice.php</code></td><td>A complete invoice — addresses, a striped table with its totals, a payment panel, a running footer — in which no font, colour or size is spelled out.</td></tr>
+    <tr><td><code>36_theme_files.php</code></td><td>Themes kept in files: a JSON one and a PHP one from <code>examples/themes/</code>, each put on top of the default theme with <code>extend()</code>, and a theme written out with <code>toArray()</code>.</td></tr>
+    <tr><td><code>37_themed_form.php</code></td><td>A form whose thirteen fields and buttons take their look from the theme, with a field and a button variant of its own.</td></tr>
+    <tr><td><code>38_themable_element.php</code></td><td>Two elements written in the example — a badge and a callout — that read the theme through <code>Themable</code>, on a theme built from nothing.</td></tr>
+  </tbody>
+</table>
+<p>See <a href="themes.html">Themes</a>.</p>
 
 <h2 id="graphics-and-images">Graphics and images</h2>
 <table>

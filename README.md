@@ -12,7 +12,48 @@ A comprehensive PHP library for generating and reading PDF documents, implementi
 
 Papier was built with the assistance of [Claude](https://claude.ai) (Anthropic's AI assistant), which helped design the API, implement the PDF specification, and write the examples throughout the library.
 
+## Themes
+
+Name the colours, fonts, sizes, radii and shadows of a document once, and let every element take its look from them. A text names a style, a table or a box names a variant, and the code that draws a page no longer spells out a font or a colour.
+
+```php
+use Papier\PdfDocument;
+use Papier\Elements\{Rectangle, Table, Text};
+use Papier\Ui\Theme;
+
+$doc  = PdfDocument::create()->theme(Theme::default());
+$page = $doc->addPage();
+
+$page->add(
+    Text::write('Quarterly sales')->at(56, 780)->style('h1'),        // a text style
+    Rectangle::create(56, 640, 240, 90)->variant('card'),            // a box variant
+    Table::create(56, 600)->variant('striped')->setHeaderRows(1)     // a table variant
+        ->addRow(['Category', 'Q1'])
+        ->addRow(['Software', '120']),
+);
+
+$doc->save('sales.pdf');
+```
+
+![The same page written with three themes](docs/assets/themes.png)
+
+*One page, three themes: the default one and two read from a file — [`examples/36_theme_files.php`](examples/36_theme_files.php).*
+
+- **Styles and variants** — `->style('h1')`, `->variant('striped')`, `->variant('card')`, and a name of the theme wherever a value goes: `->fill('subtle')`, `->radius('md')`, `->shadow('sm')`.
+- **Forms too** — a field takes its background, its border and its font from the theme, and is written with its appearance stream.
+- **Three presets** — `default`, `slate` and `editorial` — and a theme of your own in a few calls, or read from a JSON or a PHP file.
+- **Opt-in** — a document without a theme is written as before, and what an element is told explicitly always wins over the theme.
+- **Open** — an element of your own reads the theme by implementing one interface, `Themable`.
+
+See [Themes](https://mikaelcarlavan.github.io/papier/themes.html) in the documentation, and examples 34 to 38. Themes are new in version 3.4.0.
+
 ## Features
+
+**Themes**
+- One theme for a whole document: named colours, font families, sizes, spacings, radii, line widths and shadows
+- Text styles (`->style('h1')`) and variants for tables, boxes, rules, form fields and buttons (`->variant('card')`)
+- Three presets; a theme is data — built call by call, read from an array, a JSON or a PHP file, merged with `extend()`, written back with `toArray()`
+- Your own elements read the theme through the `Themable` interface
 
 **Documents & pages**
 - Create documents with metadata (Info dictionary + XMP), viewer preferences, page labels, named destinations, open actions
@@ -34,6 +75,7 @@ Papier was built with the assistance of [Claude](https://claude.ai) (Anthropic's
 - Shadings: axial, radial, and **mesh types 4–7** (Gouraud free-form/lattice, Coons, tensor)
 - Patterns: tiling and **shading patterns** (fill shapes/text with gradients)
 - Transparency: ExtGState, soft masks, blend modes
+- Rounded rectangles and drop shadows, soft or sharp
 - Images: JPEG, PNG (with alpha → SMask), image masks, decode arrays
 
 **Tables, forms & annotations**
@@ -67,15 +109,16 @@ Papier was built with the assistance of [Claude](https://claude.ai) (Anthropic's
 **https://mikaelcarlavan.github.io/papier/**
 
 Installation, a quick start, and a chapter for each subsystem — documents and
-pages, text and fonts, graphics, images, tables, forms, annotations, navigation,
-layers and multimedia, encryption and signatures, tagged PDF and PDF/A, file
-structure, and reading.
+pages, text and fonts, graphics, images, tables, themes, forms, annotations,
+navigation, layers and multimedia, encryption and signatures, tagged PDF and
+PDF/A, file structure, and reading.
 
 | | |
 |---|---|
 | [Installation](https://mikaelcarlavan.github.io/papier/installation.html) | Composer setup and extension checks |
 | [Quick start](https://mikaelcarlavan.github.io/papier/quickstart.html) | Build a complete document in a few minutes |
-| [Examples](https://mikaelcarlavan.github.io/papier/examples.html) | All 34 runnable scripts, by theme |
+| [Themes](https://mikaelcarlavan.github.io/papier/themes.html) | One look for a whole document: text styles, variants, presets |
+| [Examples](https://mikaelcarlavan.github.io/papier/examples.html) | All 39 runnable scripts, by subject |
 
 The site is served from [`docs/`](docs/) and generated from the fragments in
 `docs/_content/` by `php tools/build-docs.php`. To preview it locally:
@@ -112,6 +155,46 @@ $doc->setTitle('My Document')
 $page = $doc->addPage();          // A4 by default
 $doc->save('output.pdf');
 ```
+
+### Themes
+
+A theme starts from a preset, is changed call by call, and is put on the document. What is added afterwards takes its look from it.
+
+```php
+use Papier\Elements\{Rectangle, Text};
+use Papier\Ui\{FontFamily, Theme};
+
+$theme = Theme::default()
+    ->colors(['primary' => '#0f766e', 'subtle' => '#f0fdfa'])            // named colours
+    ->font('body', FontFamily::files(regular: __DIR__ . '/Lato-Regular.ttf'))
+    ->text('h1', size: 22)                                               // change a text style…
+    ->text('amount', extends: 'h1', color: 'primary')                    // …or add one
+    ->table(footerText: 'strong', footerBg: 'subtle')                    // the look of every table
+    ->box('total', extends: 'card', border: 'primary', borderWidth: 1);  // a box variant of your own
+
+$doc->theme($theme);
+
+$page->add(
+    Text::write('Total due')->at(86, 660)->style('label'),
+    Text::write('€7,836.00')->at(86, 628)->style('amount'),
+    Rectangle::create(72, 600, 200, 80)->variant('total'),
+    Rectangle::create(300, 600, 200, 80)->fill('subtle')->radius('md')->shadow('sm'),
+);
+```
+
+A theme is data: `Theme::fromFile('brand.json')` reads one, `$theme->toArray()` writes it out, and `$house->extend($client)` puts one on top of another.
+
+Form fields follow the theme as well — background, border, font:
+
+```php
+use Papier\AcroForm\TextField;
+
+$field = (new TextField('email'))->setRect(72, 500, 312, 522);
+$doc->form()->addField($field);   // the form of the document, created on the first call
+$page->addFormField($field);      // the field takes its look from the theme here
+```
+
+What `font()`, `color()`, `fill()` or any other setter says explicitly wins over the theme, and a document without a theme is written as before.
 
 ### Text and typography
 
@@ -602,7 +685,7 @@ echo $parser->getXmpMetadata();                // raw XMP packet
 
 ## Examples
 
-The `examples/` directory contains 34 runnable scripts (two share the `16_` prefix):
+The `examples/` directory contains 39 runnable scripts (two share the `16_` prefix):
 
 | File | Demonstrates |
 |------|-------------|
@@ -640,6 +723,11 @@ The `examples/` directory contains 34 runnable scripts (two share the `16_` pref
 | `31_ccitt_fax.php` | CCITT Group 4 bilevel image compression |
 | `32_signature_appearance.php` | Visible signature + document timestamp |
 | `33_page_operations.php` | Headers/footers, merge, extract, N-up, rotate |
+| `34_theme.php` | One page under three themes: text styles, boxes, a table, form fields |
+| `35_themed_invoice.php` | A complete invoice written with the names of a theme only |
+| `36_theme_files.php` | Themes kept in JSON and PHP files, `extend()` and `toArray()` |
+| `37_themed_form.php` | A form whose fields and buttons take their look from the theme |
+| `38_themable_element.php` | Elements of your own that read the theme (`Themable`) |
 
 Run any example:
 
@@ -655,6 +743,7 @@ Output PDFs are written to `examples/output/`.
 src/
 ├── PdfDocument.php           Entry point — document, pages, fonts, metadata
 ├── Elements/                 High-level fluent API (Text, TextBox, Image, Table, …)
+├── Ui/                       Themes — named values, text styles, variants, shadows
 ├── Content/ContentStream.php Low-level PDF operators
 ├── Annotation/               Annotation types (markup, widget, screen, …)
 ├── AcroForm/                 Interactive form fields

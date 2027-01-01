@@ -46,7 +46,7 @@
 
 <div class="layout">
   <nav class="sidebar" aria-label="Documentation">
-<div class="nav-section"><h4>Getting started</h4><ul><li><a href="index.html">Introduction</a></li><li><a href="installation.html">Installation</a></li><li><a href="quickstart.html">Quick start</a></li></ul></div><div class="nav-section"><h4>Creating PDFs</h4><ul><li><a href="documents.html">Documents &amp; pages</a></li><li><a href="text.html">Text &amp; fonts</a></li><li><a href="graphics.html">Graphics</a></li><li><a href="images.html">Images</a></li><li><a href="tables.html" class="active">Tables</a></li></ul></div><div class="nav-section"><h4>Interactivity</h4><ul><li><a href="forms.html">Forms</a></li><li><a href="annotations.html">Annotations</a></li><li><a href="navigation.html">Bookmarks &amp; navigation</a></li><li><a href="multimedia.html">Layers &amp; multimedia</a></li></ul></div><div class="nav-section"><h4>Advanced</h4><ul><li><a href="security.html">Encryption &amp; signatures</a></li><li><a href="accessibility.html">Tagged PDF &amp; PDF/A</a></li><li><a href="file-structure.html">File structure</a></li><li><a href="reading.html">Reading PDFs</a></li></ul></div><div class="nav-section"><h4>Reference</h4><ul><li><a href="examples.html">Examples</a></li><li><a href="changelog.html">Changelog</a></li></ul></div>
+<div class="nav-section"><h4>Getting started</h4><ul><li><a href="index.html">Introduction</a></li><li><a href="installation.html">Installation</a></li><li><a href="quickstart.html">Quick start</a></li></ul></div><div class="nav-section"><h4>Creating PDFs</h4><ul><li><a href="documents.html">Documents &amp; pages</a></li><li><a href="text.html">Text &amp; fonts</a></li><li><a href="graphics.html">Graphics</a></li><li><a href="images.html">Images</a></li><li><a href="tables.html" class="active">Tables</a></li><li><a href="themes.html">Themes</a></li></ul></div><div class="nav-section"><h4>Interactivity</h4><ul><li><a href="forms.html">Forms</a></li><li><a href="annotations.html">Annotations</a></li><li><a href="navigation.html">Bookmarks &amp; navigation</a></li><li><a href="multimedia.html">Layers &amp; multimedia</a></li></ul></div><div class="nav-section"><h4>Advanced</h4><ul><li><a href="security.html">Encryption &amp; signatures</a></li><li><a href="accessibility.html">Tagged PDF &amp; PDF/A</a></li><li><a href="file-structure.html">File structure</a></li><li><a href="reading.html">Reading PDFs</a></li></ul></div><div class="nav-section"><h4>Reference</h4><ul><li><a href="examples.html">Examples</a></li><li><a href="changelog.html">Changelog</a></li></ul></div>
   </nav>
 
   <main id="main">
@@ -78,6 +78,10 @@
 <span class="t-var">$page</span><span class="t-kw">-&gt;</span><span class="t-fn">add</span><span class="t-op">(</span><span class="t-var">$table</span><span class="t-op">)</span><span class="t-op">;</span></code></pre></div>
 
 <p>The coordinates passed to <code>Table::create()</code> are the <strong>top-left</strong> corner. Rows then grow downward, toward decreasing y — the opposite direction from most elements, and deliberately so, because a table is read from the top and you almost always know where its top should sit.</p>
+
+<div class="note">
+<p>On a document that has a <a href="themes.html">theme</a>, a table takes its fonts, its colours, its borders and its padding from the theme, and the styling calls above are not needed: <code>Table::create(36, 755)-&gt;setColumnWidths(160, 70, 70, 70, 70)-&gt;setHeaderRows(1)-&gt;variant('striped')</code>. Every setter on this page still works, and wins over the theme. See <a href="themes.html#tables">Themes</a>.</p>
+</div>
 
 <h2 id="rows-and-cells">Rows and cells</h2>
 <p><code>addRow()</code> takes an array whose entries may be plain strings or <code>TableCell</code> objects, mixed freely. Strings inherit every table default; cells override selectively.</p>
@@ -294,6 +298,7 @@
 <tr><td><code>setInnerBorder($color, $width = 0.5)</code></td><td>Grid lines</td></tr>
 <tr><td><code>noBorder()</code> / <code>noInnerBorder()</code></td><td>Suppress frame / grid</td></tr>
 <tr><td><code>opacity($alpha)</code></td><td>Whole-table transparency</td></tr>
+<tr><td><code>variant($name)</code></td><td>Draw the table as a <a href="themes.html#tables">table variant</a> of the document's theme</td></tr>
 </tbody>
 </table>
 
@@ -319,7 +324,7 @@
 
 <p><code>examples/16_table_utf8_alignment.php</code> covers accented and multi-byte text in cells, where correct width measurement matters most.</p>
 
-<nav class="pager"><a class="prev" href="images.html"><span>Previous</span>Images</a><a class="next" href="forms.html"><span>Next</span>Forms</a></nav>
+<nav class="pager"><a class="prev" href="images.html"><span>Previous</span>Images</a><a class="next" href="themes.html"><span>Next</span>Themes</a></nav>
 </article>
   </main>
 

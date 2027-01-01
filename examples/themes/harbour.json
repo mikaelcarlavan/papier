@@ -1,0 +1,20 @@
+{
+    "colors": {
+        "primary": "#0b5cab",
+        "ink": "#0b1f33",
+        "muted": "#5b6b7b",
+        "line": "#c3d2e0",
+        "subtle": "#eaf2fa"
+    },
+    "fonts": {
+        "body": { "files": { "regular": "../Lato-Regular.ttf" } }
+    },
+    "radii": { "sm": 3, "md": 7, "lg": 14 },
+    "text": {
+        "h1": { "size": 30 },
+        "lead": { "color": "primary" }
+    },
+    "table": {
+        "default": { "headerBg": "ink", "paddingY": 7 }
+    }
+}

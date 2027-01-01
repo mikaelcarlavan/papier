@@ -22,7 +22,25 @@ $page-&gt;add(
 
 <pre><code class="language-php">Rectangle::create(72, 400, 200, 100)-&gt;noFill()-&gt;stroke(Color::gray(0.4), 0.5);</code></pre>
 
-<p>Available methods: <code>at()</code>, <code>size()</code>, <code>fill()</code>, <code>stroke()</code>, <code>noFill()</code>, <code>noStroke()</code>, <code>opacity()</code>.</p>
+<p><code>radius()</code> rounds the four corners, and <code>shadow()</code> casts a drop shadow under the rectangle:</p>
+
+<pre><code class="language-php">use Papier\Ui\Shadow;
+
+$page-&gt;add(
+    Rectangle::create(72, 260, 200, 100)
+        -&gt;fill('#ffffff')
+        -&gt;stroke('#cbd5e1', 0.5)
+        -&gt;radius(8)
+        -&gt;shadow(Shadow::soft(dy: 2, blur: 6, color: Color::black(), opacity: 0.18)),
+);</code></pre>
+
+<p>PDF has no blur: a soft shadow is a stack of translucent copies of the shape, and <code>Shadow::layer()</code> gives a single sharp one. A shadow is drawn with transparency, which PDF/A-1 does not allow.</p>
+
+<p>Available methods: <code>at()</code>, <code>size()</code>, <code>fill()</code>, <code>stroke()</code>, <code>noFill()</code>, <code>noStroke()</code>, <code>radius()</code>, <code>shadow()</code>, <code>variant()</code>, <code>opacity()</code>.</p>
+
+<div class="note">
+<p>The colour setters of the three shapes take a <code>Color</code> or a string such as <code>'#cbd5e1'</code>. On a document that has a <a href="themes.html">theme</a>, a colour, a radius and a shadow may be given by the name the theme gives them — <code>-&gt;fill('subtle')-&gt;radius('md')-&gt;shadow('sm')</code> — and <code>variant()</code> draws a rectangle as one of the theme's boxes, or a line as one of its rules: see <a href="themes.html#boxes-and-rules">Boxes, rules and shadows</a>.</p>
+</div>
 
 <h3 id="circles-and-ellipses">Circles and ellipses</h3>
 <pre><code class="language-php">use Papier\Elements\Circle;

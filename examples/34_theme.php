@@ -181,5 +181,8 @@ $doc->footer(static function (PdfPage $page, int $number, int $total): void {
     );
 });
 
-$doc->save(__DIR__ . '/output/34_theme.pdf');
+$outDir = __DIR__ . '/output';
+@mkdir($outDir, 0777, true);
+
+$doc->save("$outDir/34_theme.pdf");
 echo "Created: 34_theme.pdf\n";

@@ -2,6 +2,7 @@
 *.DS_Store
 composer.lock
 *.pdf
+/examples/output/
 .idea
 .claude
 .phpunit.cache

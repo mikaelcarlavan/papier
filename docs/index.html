@@ -46,7 +46,7 @@
 
 <div class="layout">
   <nav class="sidebar" aria-label="Documentation">
-<div class="nav-section"><h4>Getting started</h4><ul><li><a href="index.html" class="active">Introduction</a></li><li><a href="installation.html">Installation</a></li><li><a href="quickstart.html">Quick start</a></li></ul></div><div class="nav-section"><h4>Creating PDFs</h4><ul><li><a href="documents.html">Documents &amp; pages</a></li><li><a href="text.html">Text &amp; fonts</a></li><li><a href="graphics.html">Graphics</a></li><li><a href="images.html">Images</a></li><li><a href="tables.html">Tables</a></li></ul></div><div class="nav-section"><h4>Interactivity</h4><ul><li><a href="forms.html">Forms</a></li><li><a href="annotations.html">Annotations</a></li><li><a href="navigation.html">Bookmarks &amp; navigation</a></li><li><a href="multimedia.html">Layers &amp; multimedia</a></li></ul></div><div class="nav-section"><h4>Advanced</h4><ul><li><a href="security.html">Encryption &amp; signatures</a></li><li><a href="accessibility.html">Tagged PDF &amp; PDF/A</a></li><li><a href="file-structure.html">File structure</a></li><li><a href="reading.html">Reading PDFs</a></li></ul></div><div class="nav-section"><h4>Reference</h4><ul><li><a href="examples.html">Examples</a></li><li><a href="changelog.html">Changelog</a></li></ul></div>
+<div class="nav-section"><h4>Getting started</h4><ul><li><a href="index.html" class="active">Introduction</a></li><li><a href="installation.html">Installation</a></li><li><a href="quickstart.html">Quick start</a></li></ul></div><div class="nav-section"><h4>Creating PDFs</h4><ul><li><a href="documents.html">Documents &amp; pages</a></li><li><a href="text.html">Text &amp; fonts</a></li><li><a href="graphics.html">Graphics</a></li><li><a href="images.html">Images</a></li><li><a href="tables.html">Tables</a></li><li><a href="themes.html">Themes</a></li></ul></div><div class="nav-section"><h4>Interactivity</h4><ul><li><a href="forms.html">Forms</a></li><li><a href="annotations.html">Annotations</a></li><li><a href="navigation.html">Bookmarks &amp; navigation</a></li><li><a href="multimedia.html">Layers &amp; multimedia</a></li></ul></div><div class="nav-section"><h4>Advanced</h4><ul><li><a href="security.html">Encryption &amp; signatures</a></li><li><a href="accessibility.html">Tagged PDF &amp; PDF/A</a></li><li><a href="file-structure.html">File structure</a></li><li><a href="reading.html">Reading PDFs</a></li></ul></div><div class="nav-section"><h4>Reference</h4><ul><li><a href="examples.html">Examples</a></li><li><a href="changelog.html">Changelog</a></li></ul></div>
   </nav>
 
   <main id="main">
@@ -89,6 +89,10 @@
 <h2 id="highlights">Highlights</h2>
 
 <div class="feature-grid">
+  <div class="feature">
+    <h3>Themes</h3>
+    <p>One look for a whole document: named colours, fonts, sizes and shadows, text styles, and variants for tables, boxes and form fields. Three presets, and themes read from JSON or PHP files.</p>
+  </div>
   <div class="feature">
     <h3>Documents &amp; pages</h3>
     <p>Metadata (Info + XMP), viewer preferences, page labels, named destinations, rotation, and page operations: merge, split, N-up, import.</p>
@@ -134,6 +138,9 @@
 <h3 id="two-levels-of-api">Two levels of API</h3>
 <p>The element API — <code>Text</code>, <code>TextBox</code>, <code>Image</code>, <code>Table</code>, <code>Rectangle</code>, <code>Circle</code>, <code>Line</code> — is fluent and immediate. Underneath it, <code>ContentStream</code> exposes the PDF operators themselves (<code>re</code>, <code>m</code>, <code>l</code>, <code>c</code>, <code>Tf</code>, <code>Tj</code>, …). You start high and drop down only where you need to, in the same document.</p>
 
+<h3 id="one-look">One look for a whole document</h3>
+<p>A <a href="themes.html">theme</a> names the colours, the fonts, the sizes and the shadows of a document once. A text then names a style and a table, a box or a form field a variant — <code>-&gt;style('h1')</code>, <code>-&gt;variant('card')</code> — and the code that draws a page no longer spells out a font or a colour. The same script writes another look by being given another theme, which can be read from a JSON file. A theme is opt-in: a document without one is written as before.</p>
+
 <h3 id="type-safe">Type-safe since 3.0</h3>
 <p>Stringly-typed options were replaced by enums and fluent builders in version 3.0. Conformance levels, page rules, encryption algorithms and viewer preferences are now discoverable through IDE autocompletion, and an invalid value is a type error rather than a silently wrong PDF. See the <a href="changelog.html">changelog</a> for the migration notes.</p>
 
@@ -154,7 +161,8 @@
   <li><a href="installation.html">Installation</a> — Composer setup and extension checks.</li>
   <li><a href="quickstart.html">Quick start</a> — build a real document in a few minutes.</li>
   <li><a href="documents.html">Documents &amp; pages</a> — the core model everything else builds on.</li>
-  <li><a href="examples.html">Examples</a> — 34 runnable scripts covering every feature area.</li>
+  <li><a href="themes.html">Themes</a> — one look for a whole document, from text styles to form fields.</li>
+  <li><a href="examples.html">Examples</a> — 39 runnable scripts covering every feature area.</li>
 </ul>
 
 <h2 id="licence">Licence</h2>
@@ -167,7 +175,7 @@
 </article>
   </main>
 
-  <aside class="toc"><h4>On this page</h4><ul><li class="lvl-2"><a href="#what-is-papier">What is Papier?</a></li><li class="lvl-2"><a href="#highlights">Highlights</a></li><li class="lvl-2"><a href="#why-papier">Why Papier?</a></li><li class="lvl-3"><a href="#specification-first">Specification first</a></li><li class="lvl-3"><a href="#read-and-write">Read and write, not just write</a></li><li class="lvl-3"><a href="#two-levels-of-api">Two levels of API</a></li><li class="lvl-3"><a href="#type-safe">Type-safe since 3.0</a></li><li class="lvl-2"><a href="#requirements">Requirements</a></li><li class="lvl-2"><a href="#where-to-go-next">Where to go next</a></li><li class="lvl-2"><a href="#licence">Licence</a></li></ul></aside>
+  <aside class="toc"><h4>On this page</h4><ul><li class="lvl-2"><a href="#what-is-papier">What is Papier?</a></li><li class="lvl-2"><a href="#highlights">Highlights</a></li><li class="lvl-2"><a href="#why-papier">Why Papier?</a></li><li class="lvl-3"><a href="#specification-first">Specification first</a></li><li class="lvl-3"><a href="#read-and-write">Read and write, not just write</a></li><li class="lvl-3"><a href="#two-levels-of-api">Two levels of API</a></li><li class="lvl-3"><a href="#one-look">One look for a whole document</a></li><li class="lvl-3"><a href="#type-safe">Type-safe since 3.0</a></li><li class="lvl-2"><a href="#requirements">Requirements</a></li><li class="lvl-2"><a href="#where-to-go-next">Where to go next</a></li><li class="lvl-2"><a href="#licence">Licence</a></li></ul></aside>
 </div>
 
 <footer class="footer">
