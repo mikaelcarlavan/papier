@@ -105,8 +105,7 @@ $line->setContents('A line annotation with arrows')
      ->setColor(Color::rgb(0.8, 0.0, 0.0))
      ->setLineEndings('OpenArrow', 'ClosedArrow')
      ->setInteriorColor(Color::rgb(1.0, 0.8, 0.0))
-     ->setBorderStyle(2.0)
-     ->finalize();
+     ->setBorderStyle(2.0);
 $page->addAnnotation($line);
 
 // ── 9. Square annotation ──────────────────────────────────────────────────────
