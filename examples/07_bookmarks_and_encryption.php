@@ -21,6 +21,9 @@ use Papier\Encryption\{EncryptionAlgorithm, StandardSecurityHandler};
 use Papier\Structure\{PdfOutline, PdfOutlineItem};
 use Papier\Viewer\{NonFullScreenPageMode, PrintScaling, ViewerPreferences};
 
+$outDir = __DIR__ . '/output';
+@mkdir($outDir, 0777, true);
+
 // ── Part 1: Bookmarked multi-page document ────────────────────────────────────
 
 $doc = PdfDocument::create();

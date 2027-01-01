@@ -23,6 +23,9 @@ use Papier\Elements\{Color, Text};
 use Papier\OptionalContent\{OCGroup, OCMembership, OCProperties};
 use Papier\Objects\{PdfName, PdfString};
 
+$outDir = __DIR__ . '/output';
+@mkdir($outDir, 0777, true);
+
 $doc  = PdfDocument::create();
 $doc->setTitle('Optional Content Layers');
 $font = $doc->addFont('Helvetica',      'F1');

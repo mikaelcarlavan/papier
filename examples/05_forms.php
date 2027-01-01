@@ -23,6 +23,9 @@ use Papier\AcroForm\{
 use Papier\Elements\{Color, Line, Rectangle, Text};
 use Papier\Objects\PdfString;
 
+$outDir = __DIR__ . '/output';
+@mkdir($outDir, 0777, true);
+
 $doc  = PdfDocument::create();
 $doc->setTitle('AcroForm Example');
 $f1 = $doc->addFont('Helvetica');

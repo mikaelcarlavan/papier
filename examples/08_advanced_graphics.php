@@ -25,6 +25,9 @@ use Papier\Graphics\Pattern\TilingPattern;
 use Papier\Graphics\Transparency\ExtGState;
 use Papier\Objects\{PdfArray, PdfDictionary, PdfIndirectReference, PdfInteger, PdfName, PdfReal, PdfStream};
 
+$outDir = __DIR__ . '/output';
+@mkdir($outDir, 0777, true);
+
 $doc  = PdfDocument::create();
 $doc->setTitle('Advanced Graphics');
 $font = $doc->addFont('Helvetica',      'F1');

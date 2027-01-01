@@ -25,6 +25,9 @@ use Papier\Annotation\{
     PopupAnnotation, SquigglyAnnotation, RedactAnnotation
 };
 
+$outDir = __DIR__ . '/output';
+@mkdir($outDir, 0777, true);
+
 $doc  = PdfDocument::create();
 $doc->setTitle('Annotations Showcase');
 $font = $doc->addFont('Helvetica', 'F1');
