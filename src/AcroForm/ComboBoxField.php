@@ -46,6 +46,9 @@ final class ComboBoxField extends FormField
 
     public function getFieldType(): string { return 'Ch'; }
 
+    /** Without the Combo bit the field is a list box. */
+    protected function kindFlags(): int { return self::FLAG_COMBO; }
+
     /**
      * Add a single option to the list.
      *

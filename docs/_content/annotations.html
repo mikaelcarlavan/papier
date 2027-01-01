@@ -87,11 +87,34 @@ $annot-&gt;setBorderStyle(0);                     // no visible border</code></p
 <pre><code class="language-php">$annot-&gt;setFlags(4);          // Print
 $annot-&gt;setFlags(4 | 0x40);   // Print and ReadOnly</code></pre>
 <div class="warn">
-<p>Annotations without the Print flag are invisible in printed output and in many rasterised previews. If an annotation must survive printing, set bit 3.</p>
+<p>An annotation without the Print flag is shown on the screen and left off the printed page — and off the images made by tools that render a page as it would be printed, as Ghostscript does by default. If an annotation must survive printing, set bit 3.</p>
 </div>
 
 <h3 id="other-common-setters">Other common setters</h3>
 <p><code>setName()</code> writes <code>/NM</code>, a unique identifier for the annotation within its page — useful when a <code>HideAction</code> needs to address it. <code>setModDate()</code> records the modification time. <code>setAction()</code> attaches an action triggered on activation (see <a href="navigation.html">Bookmarks &amp; navigation</a>). <code>setAppearance()</code> supplies explicit normal, rollover and down appearance streams when you want full control over rendering.</p>
+
+<h2 id="appearance-streams">Appearance streams</h2>
+<p>A viewer draws an annotation from its <strong>appearance stream</strong>, a small drawing stored with it. Without one, a viewer either shows nothing or makes up an appearance of its own: Ghostscript, poppler and Apple's PDFKit each drew the stamp of <code>examples/06_annotations.php</code> a different way. Papier therefore writes one for each annotation when the document is saved, from what the annotation says about itself: its rectangle, its colours, its border, its points, its text.</p>
+<table>
+<thead><tr><th>Subtype</th><th>What is drawn</th></tr></thead>
+<tbody>
+<tr><td>Square, Circle</td><td>The shape inscribed in the rectangle, stroked in the colour and filled with the interior colour.</td></tr>
+<tr><td>Line, Polygon, PolyLine, Ink</td><td>The line with its endings, the path through the vertices, each stroke of the ink list.</td></tr>
+<tr><td>Highlight, Underline, StrikeOut, Squiggly</td><td>The mark on each quadrilateral. A highlight is blended with the page, so the text under it stays readable.</td></tr>
+<tr><td>FreeText</td><td>The contents, wrapped and aligned inside the box, over its background and border.</td></tr>
+<tr><td>Stamp</td><td>The name of the stamp in capitals, inside a rounded frame.</td></tr>
+<tr><td>Text, FileAttachment, Caret</td><td>The icon the annotation names; the caret.</td></tr>
+<tr><td>Redact</td><td>The outline of the region marked for removal.</td></tr>
+</tbody>
+</table>
+<p>A link and a pop-up have no appearance. Annotations that show something only their author can provide — a sound, a movie, a screen, a 3D model, a watermark — are written as they are.</p>
+<p>Three things are worth knowing:</p>
+<ul>
+<li>Where the drawing reaches beyond the rectangle you gave — the head of an arrow, the width of a stroke, a vertex — the rectangle that is written is widened to hold it. The annotation object itself is left as you built it.</li>
+<li>An annotation that already has an appearance, from <code>setAppearance()</code>, keeps it.</li>
+<li><code>$doc-&gt;generateAppearances(false)</code> writes every annotation and form field exactly as it was built, with no appearance added and no rectangle widened.</li>
+</ul>
+<p>In a PDF/A document a font has to be embedded, so the Helvetica that Papier otherwise falls back on is not available: a stamp, and a free text whose default appearance does not name a font of the document, are written without an appearance. Give them one with <code>setAppearance()</code>. PDF/A-1 has no transparency either: there a highlight, which would hide the text it marks, is written without an appearance, and the opacity of an annotation (<code>/CA</code>) is not applied. A colour given in CMYK is drawn in RGB in a PDF/A document, since the output intent Papier writes is an RGB one.</p>
 
 <h2 id="notes-and-links">Notes and links</h2>
 <p>A <code>TextAnnotation</code> is the classic sticky note. The rectangle sizes the clickable icon, not the pop-up.</p>
@@ -103,6 +126,7 @@ $note-&gt;setContents('This is a sticky-note annotation.')
      -&gt;setOpen(false)        // pop-up starts closed
      -&gt;setColor(Color::rgb(1.0, 0.9, 0.0))
      -&gt;setFlags(4);</code></pre>
+<p>The icon is filled with the annotation's colour and drawn according to its name — a sheet of paper for <code>Note</code>, and for any name that is not in the list above.</p>
 <p><code>setState()</code> and <code>setStateModel()</code> record review status — for example the model <code>Review</code> with the state <code>Accepted</code>.</p>
 <p>A <code>LinkAnnotation</code> makes a rectangle clickable. The simplest form opens a web address:</p>
 <pre><code class="language-php">use Papier\Annotation\LinkAnnotation;
@@ -128,10 +152,11 @@ $free-&gt;setContents('Text rendered directly on the page.')
      -&gt;setDefaultAppearance('F1', 10)      // font RESOURCE NAME, not a font object
      -&gt;setJustification(0)                 // 0 left, 1 centre, 2 right
      -&gt;setColor(Color::rgb(0.9, 0.95, 1.0));</code></pre>
+<p>The text is drawn in that font, size and colour, wrapped inside the box and aligned as <code>setJustification()</code> says. <code>setColor()</code> is the background of the box, and <code>setBorderStyle()</code> its border. Name a font of the document: an unknown name is replaced by Helvetica.</p>
 <p><code>setCallout()</code> adds a leader line from the text box to the thing it comments on, and <code>setIntent()</code> distinguishes a plain free text box from a callout or typewriter annotation.</p>
 
 <h2 id="text-markup">Text markup</h2>
-<p>The four markup subtypes — highlight, underline, strikeout, squiggly — all work the same way. The rectangle bounds the annotation, but the actual marked region comes from <code>setQuadPoints()</code>: a flat array of eight numbers per quadrilateral, giving the corners of each marked text run.</p>
+<p>The four markup subtypes — highlight, underline, strikeout, squiggly — all work the same way. The rectangle bounds the annotation, but the actual marked region comes from <code>setQuadPoints()</code>: a flat array of eight numbers per quadrilateral, giving the corners of each marked text run. Until it is called, the marked region is the rectangle itself — enough for a mark on a single line.</p>
 <pre><code class="language-php">use Papier\Annotation\HighlightAnnotation;
 
 $hl = new HighlightAnnotation(72, 756, 400, 770);
@@ -140,7 +165,7 @@ $hl-&gt;setQuadPoints([72, 770, 400, 770, 72, 756, 400, 756])
    -&gt;setContents('Highlighted section');
 
 $page-&gt;addAnnotation($hl);</code></pre>
-<p>The eight numbers are the upper-left, upper-right, lower-left and lower-right corners in that order. Note that this is <em>not</em> the order you would use to trace the outline — it is the order the specification requires.</p>
+<p>The eight numbers are the upper-left, upper-right, lower-left and lower-right corners in that order: in rows, <em>not</em> in the order you would use to trace the outline. The standard describes the corners going round the quadrilateral, but the three viewers that were checked — Ghostscript, poppler and Apple's PDFKit — read them in rows when they draw a mark themselves, and draw a twisted shape from the other order. The appearance Papier draws is the same for both.</p>
 <p>Text spanning several lines needs one quadrilateral per line, concatenated into the same array:</p>
 <pre><code class="language-php">$hl-&gt;setQuadPoints([
     72, 770, 400, 770, 72, 756, 400, 756,   // first line
@@ -180,7 +205,7 @@ $ci-&gt;setColor(Color::hex('#0000cc'))
    -&gt;setInteriorColor(Color::hex('#e5e5ff'))
    -&gt;setBorderStyle(1.5);</code></pre>
 <p>A circle annotation draws the ellipse inscribed in its rectangle, so a square rectangle gives a true circle and a wide one gives an ellipse.</p>
-<p><code>LineAnnotation</code> is unusual: it takes <strong>eight</strong> constructor arguments — the bounding rectangle followed by the line's two endpoints — and it requires an explicit <code>finalize()</code> call to write the endpoint array:</p>
+<p><code>LineAnnotation</code> is unusual: it takes <strong>eight</strong> constructor arguments — the bounding rectangle followed by the line's two endpoints:</p>
 <pre><code class="language-php">use Papier\Annotation\LineAnnotation;
 
 //                        ---- rect ----  -- line endpoints --
@@ -189,10 +214,10 @@ $line-&gt;setContents('A line annotation with arrows')
      -&gt;setColor(Color::rgb(0.8, 0.0, 0.0))
      -&gt;setLineEndings('OpenArrow', 'ClosedArrow')
      -&gt;setInteriorColor(Color::rgb(1.0, 0.8, 0.0))   // fills closed arrowheads
-     -&gt;setBorderStyle(2.0)
-     -&gt;finalize();                                    // required</code></pre>
-<div class="warn">
-<p>Without <code>finalize()</code> the <code>/L</code> array is never written and the annotation is invalid. Call it last, after the other setters.</p>
+     -&gt;setBorderStyle(2.0);</code></pre>
+<p>The rectangle does not have to be exact. Where the line, its width or its endings reach beyond it, the rectangle that is written is widened to hold them — a horizontal line can be given its own end points as its rectangle.</p>
+<div class="note">
+<p>Earlier versions needed a call to <code>finalize()</code> to write the endpoint array. The constructor now writes it; <code>finalize()</code> is kept for code that calls it and changes nothing.</p>
 </div>
 <p>Line ending styles include <code>None</code>, <code>Square</code>, <code>Circle</code>, <code>Diamond</code>, <code>OpenArrow</code>, <code>ClosedArrow</code>, <code>Butt</code>, <code>ROpenArrow</code>, <code>RClosedArrow</code> and <code>Slash</code>. The interior colour fills the closed shapes.</p>
 <p><code>PolygonAnnotation</code> takes a flat list of alternating x and y coordinates and closes the shape automatically:</p>
@@ -202,7 +227,7 @@ $poly = new PolygonAnnotation(220, 555, 380, 605);
 $poly-&gt;setVertices([220, 555, 300, 605, 380, 555, 340, 575, 260, 575])
      -&gt;setContents('A polygon annotation')
      -&gt;setColor(Color::cmyk(0, 1.0, 0, 0.5));</code></pre>
-<p>Make sure the bounding rectangle actually contains all the vertices — viewers clip to <code>/Rect</code>.</p>
+<p>Viewers clip an annotation to its <code>/Rect</code>. The rectangle Papier writes is widened when a vertex or the stroke reaches beyond the one you gave; with appearance generation switched off, make sure it contains all the vertices yourself.</p>
 
 <h2 id="stamps-and-ink">Stamps and ink</h2>
 <p>A stamp annotation shows a predefined graphic. <code>setIcon()</code> selects it from the standard set: <code>Approved</code>, <code>Experimental</code>, <code>NotApproved</code>, <code>AsIs</code>, <code>Expired</code>, <code>NotForPublicRelease</code>, <code>Confidential</code>, <code>Final</code>, <code>Sold</code>, <code>Departmental</code>, <code>ForComment</code>, <code>TopSecret</code>, <code>Draft</code>, <code>ForPublicRelease</code>.</p>
@@ -212,7 +237,7 @@ $stamp = new StampAnnotation(390, 555, 520, 605);
 $stamp-&gt;setIcon('Draft')
       -&gt;setContents('DRAFT')
       -&gt;setColor(Color::hex('#ff0000'));</code></pre>
-<p>Viewers render the standard icons themselves, and their appearance varies. For a stamp that looks identical everywhere, supply your own appearance stream with <code>setAppearance()</code>, or draw the graphic on the page and use the stamp only to carry the metadata.</p>
+<p>Papier draws the stamp as its name in capitals — <code>NotForPublicRelease</code> reads <em>NOT FOR PUBLIC RELEASE</em> — in bold inside a rounded frame, in the annotation's colour or in dark red when it has none. A viewer left to render a standard icon itself draws it its own way; with the appearance in the file, it shows this drawing. The lettering is set in Helvetica Bold, a standard font that is not embedded, so a viewer draws it with the font it has under that name: poppler was seen to use a regular weight. For a graphic of your own, supply an appearance stream with <code>setAppearance()</code>: Papier keeps it.</p>
 <p><code>InkAnnotation</code> captures freehand strokes. <code>setInkList()</code> takes an <em>array of arrays</em>: each inner array is one continuous stroke, given as alternating x and y coordinates. Separate strokes mean the pen was lifted.</p>
 <pre><code class="language-php">use Papier\Annotation\InkAnnotation;
 
@@ -237,6 +262,7 @@ $redact-&gt;setQuadPoints([72, 452, 300, 452, 72, 470, 300, 470])
        -&gt;setFillColor(Color::black())       // the bar painted after application
        -&gt;setContents('Sensitive content marked for redaction');</code></pre>
 <p>As with text markup, <code>setQuadPoints()</code> takes runs of eight numbers describing each quadrilateral. <code>setFillColor()</code> is the colour of the bar painted once a redaction tool applies the mark, and <code>setOverlayText()</code> is the label drawn over it.</p>
+<p>Until then, Papier draws the mark as a red outline of the region, which leaves the content under it visible for review. A viewer may draw a pending redaction its own way: Apple's PDFKit was seen to fill the region.</p>
 <div class="warn">
 <p>A redaction annotation in a saved PDF is a <strong>marking only</strong>. The underlying text and images are still in the file and can be extracted. Do not distribute a document whose redactions have not been applied by a tool that actually strips the content.</p>
 </div>

@@ -21,13 +21,21 @@ use Papier\Objects\{PdfArray, PdfBoolean, PdfDictionary, PdfInteger, PdfName, Pd
  * Terminal fields are placed by calling {@see self::setRect()}, which merges
  * the field dictionary with a widget annotation dictionary (§12.7.3.3).
  *
- * Field flags (§12.7.3.1 Table 221):
- *   bit 1  — ReadOnly
- *   bit 2  — Required
- *   bit 3  — NoExport
+ * Field flags (§12.7.3.1 Table 221) are the `FLAG_*` constants below; each
+ * field class publishes the flags of its own type next to them.
  */
 abstract class FormField
 {
+    /** The user may not change the value (bit 1). */
+    public const FLAG_READ_ONLY = 1 << 0;
+    /** The field must have a value when the form is submitted (bit 2). */
+    public const FLAG_REQUIRED  = 1 << 1;
+    /** The field is left out of submitted form data (bit 3). */
+    public const FLAG_NO_EXPORT = 1 << 2;
+
+    /** Annotation flag of the field's widget (`/F`): the field is printed with the page. */
+    public const WIDGET_PRINT = 1 << 2;
+
     protected PdfDictionary $dict;
 
     /** @var FormField[]  Child fields (for non-terminal nodes). */
@@ -65,48 +73,70 @@ abstract class FormField
     /**
      * Set the field flags bitfield (`/Ff`).
      *
-     * Setting this replaces any previously set flags.  For individual flags
-     * prefer {@see self::setReadOnly()} and {@see self::setRequired()}.
+     * Setting this replaces the flags set so far, with one exception: the bit
+     * that makes the field what it is — Combo for a combo box, Pushbutton for
+     * a push button, Radio for a radio button — stays set whatever is passed,
+     * so that `$combo->setFlags(ComboBoxField::FLAG_EDIT)` is still a combo
+     * box.  To change one flag and keep the others, use the helpers:
+     * {@see self::setReadOnly()}, {@see self::setRequired()} and those of the
+     * field classes.
      *
      * @param int $flags  Bitfield value (Table 221 + type-specific tables).
      */
     public function setFlags(int $flags): static
     {
-        $this->dict->set('Ff', new PdfInteger($flags));
+        $this->dict->set('Ff', new PdfInteger($flags | $this->kindFlags()));
         return $this;
     }
 
     /**
      * Mark the field as read-only (bit 1 of `/Ff`).
      *
-     * A read-only field cannot be modified by the user.
+     * A read-only field cannot be modified by the user.  The other flags are
+     * left as they are.
      *
      * @param bool $ro  true to set read-only, false to clear.
      */
     public function setReadOnly(bool $ro = true): static
     {
-        $ff = $ro ? 1 : 0;
-        $this->dict->set('Ff', new PdfInteger($ff));
-        return $this;
+        return $this->toggleFlags(self::FLAG_READ_ONLY, $ro);
     }
 
     /**
      * Mark the field as required (bit 2 of `/Ff`).
      *
      * A required field must have a non-empty value before the form can be
-     * submitted.
+     * submitted.  The other flags are left as they are.
      *
      * @param bool $req  true to require, false to make optional.
      */
     public function setRequired(bool $req = true): static
     {
-        $current = ($this->dict->get('Ff') instanceof PdfInteger)
-            ? $this->dict->get('Ff')->getValue()
-            : 0;
-        $this->dict->set('Ff', new PdfInteger(
-            $req ? ($current | 2) : ($current & ~2)
-        ));
+        return $this->toggleFlags(self::FLAG_REQUIRED, $req);
+    }
+
+    /**
+     * Set or clear the bits of $mask in `/Ff`, leaving every other flag as it
+     * is.
+     *
+     * @param int  $mask  The bits to change.
+     * @param bool $on    true to set them, false to clear them.
+     */
+    protected function toggleFlags(int $mask, bool $on): static
+    {
+        $current = $this->dict->get('Ff');
+        $flags   = $current instanceof PdfInteger ? $current->getValue() : 0;
+        $this->dict->set('Ff', new PdfInteger($on ? ($flags | $mask) : ($flags & ~$mask)));
         return $this;
+    }
+
+    /**
+     * The bits of `/Ff` that tell this kind of field from the others of the
+     * same `/FT`.  {@see self::setFlags()} never clears them.
+     */
+    protected function kindFlags(): int
+    {
+        return 0;
     }
 
     /**
@@ -159,12 +189,27 @@ abstract class FormField
     /**
      * Add a child field (for non-terminal fields only).
      *
+     * The writer links the two: the kid is listed in this field's `/Kids` and
+     * gets a `/Parent` entry that refers back to it.  A kid that has a
+     * rectangle still has to be registered with its page
+     * ({@see \Papier\Structure\PdfPage::addFormField()}).
+     *
      * @param FormField $kid  Child field to append.
      */
     public function addKid(FormField $kid): static
     {
         $this->kids[] = $kid;
+        $kid->attachedTo($this);
         return $this;
+    }
+
+    /**
+     * Called when this field has just been added to $parent with
+     * {@see self::addKid()}.  The field classes use it to adapt a kid to the
+     * kind of parent it got.
+     */
+    protected function attachedTo(FormField $parent): void
+    {
     }
 
     /**
@@ -184,6 +229,9 @@ abstract class FormField
      * `/Subtype /Widget`, and `/Rect`, and the writer includes it in both
      * the page `/Annots` array and the AcroForm `/Fields` array.
      *
+     * The widget is given the Print flag, so that the field is on the printed
+     * page as it is on the screen; {@see self::setWidgetFlags()} changes that.
+     *
      * @param float $x1  Lower-left X in points.
      * @param float $y1  Lower-left Y in points.
      * @param float $x2  Upper-right X in points.
@@ -200,6 +248,32 @@ abstract class FormField
         $rect->add(new PdfReal($x2));
         $rect->add(new PdfReal($y2));
         $this->dict->set('Rect', $rect);
+        if (!$this->dict->has('F')) {
+            $this->dict->set('F', new PdfInteger(self::WIDGET_PRINT));
+        }
+        return $this;
+    }
+
+    /**
+     * Set the annotation flags of the field's widget (`/F`, ISO 32000-1
+     * §12.5.3) — not to be confused with the field flags of
+     * {@see self::setFlags()}.
+     *
+     * The flags are those of any annotation: 2 hides the widget, 4 prints it,
+     * 32 prints it without showing it on the screen.  A widget has the Print
+     * flag ({@see self::WIDGET_PRINT}) unless this method says otherwise:
+     * without it, a viewer leaves the field off the printed page, and some
+     * converters leave it out of the image they make.
+     *
+     * Example — a button that shows on the screen and is not printed:
+     *
+     *   $button->setWidgetFlags(0);
+     *
+     * @param int $flags  Bitfield value.
+     */
+    public function setWidgetFlags(int $flags): static
+    {
+        $this->dict->set('F', new PdfInteger($flags));
         return $this;
     }
 
@@ -313,9 +387,46 @@ abstract class FormField
     }
 
     /**
+     * Set the width and the style of the widget's border (`/BS`).
+     *
+     * The border is drawn in the colour given to
+     * {@see self::setBorderColor()}; without a colour there is no border.
+     * It is 1 point wide and solid unless this method says otherwise.
+     *
+     * A check box or a radio button is the exception: one that was given
+     * neither a border colour nor a background is drawn with a black border
+     * of this width, so that it can be seen while it is off.  A width of 0
+     * leaves it without one.
+     *
+     * @param float   $width  Border line width in points; 0 for no border.
+     * @param string  $style  `S` solid, `D` dashed, `U` underline.  The
+     *                        bevelled (`B`) and inset (`I`) styles are
+     *                        written as given and drawn as a solid line.
+     * @param float[] $dash   Dash array used when $style is `D`
+     *                        (e.g. `[3, 2]` → 3-on, 2-off).
+     */
+    public function setBorderStyle(float $width, string $style = 'S', array $dash = []): static
+    {
+        $bs = new PdfDictionary();
+        $bs->set('Type', new PdfName('Border'));
+        $bs->set('W', new PdfReal($width));
+        $bs->set('S', new PdfName($style));
+        if ($style === 'D' && !empty($dash)) {
+            $array = new PdfArray();
+            foreach ($dash as $length) {
+                $array->add(new PdfReal($length));
+            }
+            $bs->set('D', $array);
+        }
+        $this->dict->set('BS', $bs);
+        return $this;
+    }
+
+    /**
      * Set the parent field reference (`/Parent`).
      *
-     * Used by the writer when building a hierarchical field tree.
+     * Not needed for a kid added with {@see self::addKid()}: the writer sets
+     * its `/Parent` itself, and that reference replaces the one given here.
      *
      * @param PdfObject $parentRef  Indirect reference to the parent field.
      */
@@ -349,10 +460,10 @@ abstract class FormField
         return $this;
     }
 
-    // ── Private helpers ───────────────────────────────────────────────────────
+    // ── Helpers ───────────────────────────────────────────────────────────────
 
     /** Return or create the appearance characteristics dictionary (`/MK`). */
-    private function getOrCreateMK(): PdfDictionary
+    protected function getOrCreateMK(): PdfDictionary
     {
         $mk = $this->dict->get('MK');
         if (!($mk instanceof PdfDictionary)) {

@@ -9,6 +9,7 @@ use PHPUnit\Framework\TestCase;
 use Papier\AcroForm\{AcroForm, ComboBoxField, FormFiller, ListBoxField, TextField};
 use Papier\Action\JavaScriptAction;
 use Papier\Annotation\{FreeTextAnnotation, LinkAnnotation, RedactAnnotation, TextAnnotation};
+use Papier\Appearance\AppearanceBuilder;
 use Papier\Multimedia\FileSpec;
 use Papier\Objects\{PdfArray, PdfName, PdfString};
 use Papier\PdfDocument;
@@ -66,6 +67,44 @@ final class TextStringTest extends TestCase
             'UTF-16BE with its byte order mark' => ["\xFE\xFF\x00p\x00r\x00\xE9\x00n\x00o\x00m"],
             'PDFDocEncoding / Latin-1'          => ["pr\xE9nom"],
         ];
+    }
+
+    // ── Reading a text string back ───────────────────────────────────
+
+    /**
+     * A text string is read the way a reader reads it: UTF-16 or UTF-8 after
+     * the byte order mark of one, PDFDocEncoding otherwise (ISO 32000-2
+     * §7.9.2.2 and Table D.3) — which is Latin-1 except between 18 and 1F and
+     * between 80 and A0.
+     */
+    #[DataProvider('encodedTexts')]
+    public function testATextStringIsDecodedAsAReaderDoes(string $bytes, string $text): void
+    {
+        $this->assertSame($text, AppearanceBuilder::decodeText($bytes));
+    }
+
+    /** @return array<string, array{0: string, 1: string}> */
+    public static function encodedTexts(): array
+    {
+        return [
+            'ASCII'                         => ['Hello, World!', 'Hello, World!'],
+            'empty'                         => ['', ''],
+            'UTF-16BE'                      => ["\xFE\xFF\x00p\x00r\x00\xE9\x00n\x00o\x00m", 'prénom'],
+            'UTF-16BE beyond the BMP'       => ["\xFE\xFF\xD8\x3D\xDE\x00", '😀'],
+            'UTF-16LE'                      => ["\xFF\xFEp\x00r\x00\xE9\x00", 'pré'],
+            'UTF-8'                         => ["\xEF\xBB\xBFpr\xC3\xA9nom", 'prénom'],
+            'PDFDocEncoding, as Latin-1'    => ["pr\xE9nom \xA1", 'prénom ¡'],
+            'PDFDocEncoding, 80 to A0'      => ["\x80 \x84 \x92 \x96\x9C 10 \xA0", '• — ™ Œœ 10 €'],
+            'PDFDocEncoding, 18 to 1F'      => ["a\x18\x1Fb", 'a˘˜b'],
+            'codes the encoding leaves out' => ["a\x7F\x9F\xADb", "a\u{FFFD}\u{FFFD}\u{FFFD}b"],
+        ];
+    }
+
+    /** What PdfString::text() writes is read back as the text it was given. */
+    #[DataProvider('encodings')]
+    public function testWhatIsWrittenIsReadBack(string $utf8): void
+    {
+        $this->assertSame($utf8, AppearanceBuilder::decodeText(PdfString::text($utf8)->getValue()));
     }
 
     public function testTextStringSyntax(): void

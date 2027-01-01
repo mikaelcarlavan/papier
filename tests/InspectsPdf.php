@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Papier\Tests;
 
+use Papier\Elements\Text;
 use Papier\Objects\{PdfArray, PdfDictionary, PdfIndirectReference, PdfObject, PdfStream, PdfString};
 use Papier\Parser\PdfParser;
+use Papier\PdfDocument;
 
 /**
  * Helpers for inspecting a generated PDF: its object structure, read back with
@@ -90,6 +92,107 @@ trait InspectsPdf
         $walk($data);
 
         return $found;
+    }
+
+    /**
+     * A region of the first page as poppler draws it (`pdftoppm`): the colour
+     * of its pixels, row by row from the top, $scale pixels to the point.
+     *
+     * The region is given in page coordinates, by its lower-left and
+     * upper-right corners.  poppler is an independent reader: it draws a form
+     * field or an annotation from its appearance stream, as a viewer does.
+     * The test is skipped when pdftoppm is not installed.
+     *
+     * @return list<array{0: int, 1: int, 2: int}>  Red, green and blue of each pixel, 0 to 255.
+     */
+    private function renderedRegion(
+        string $pdf,
+        float $x1,
+        float $y1,
+        float $x2,
+        float $y2,
+        float $pageHeight = 841.89,
+        int $scale = 4,
+    ): array {
+        $pdftoppm = $this->requireProgram('pdftoppm');
+        $width    = max(1, (int) round(($x2 - $x1) * $scale));
+        $height   = max(1, (int) round(($y2 - $y1) * $scale));
+        $command  = sprintf(
+            '%s -r %d -f 1 -l 1 -x %d -y %d -W %d -H %d %%s 2>/dev/null',
+            escapeshellarg($pdftoppm),
+            72 * $scale,
+            (int) round($x1 * $scale),
+            (int) round(($pageHeight - $y2) * $scale),
+            $width,
+            $height,
+        );
+
+        $ppm = $this->withPdfFile(
+            $pdf,
+            static fn(string $file): string => (string) shell_exec(sprintf($command, escapeshellarg($file))),
+        );
+        $this->assertSame(
+            1,
+            preg_match('/^P6\s+(\d+)\s+(\d+)\s+255\s/', $ppm, $header),
+            'pdftoppm did not print an image',
+        );
+        $this->assertSame([$width, $height], [(int) $header[1], (int) $header[2]], 'size of the rendered region');
+
+        $pixels = [];
+        foreach (str_split(substr($ppm, strlen($header[0])), 3) as $rgb) {
+            if (strlen($rgb) === 3) {
+                $pixels[] = [ord($rgb[0]), ord($rgb[1]), ord($rgb[2])];
+            }
+        }
+        $this->assertCount($width * $height, $pixels, 'pixels of the rendered region');
+        return $pixels;
+    }
+
+    /**
+     * The share of $pixels that are close to a colour: each component within
+     * $tolerance of it.
+     *
+     * @param list<array{0: int, 1: int, 2: int}> $pixels
+     * @param array{0: int, 1: int, 2: int}       $colour
+     */
+    private function shareOfColour(array $pixels, array $colour, int $tolerance = 40): float
+    {
+        $close = 0;
+        foreach ($pixels as $pixel) {
+            if (abs($pixel[0] - $colour[0]) <= $tolerance
+                && abs($pixel[1] - $colour[1]) <= $tolerance
+                && abs($pixel[2] - $colour[2]) <= $tolerance
+            ) {
+                $close++;
+            }
+        }
+        return $pixels === [] ? 0.0 : $close / count($pixels);
+    }
+
+    /**
+     * Skip the test when poppler has no font to draw a standard font with.
+     *
+     * A standard font is not embedded: the viewer draws its text with a font
+     * of the machine, and leaves the text out on a machine that has none.
+     * That says nothing about the file, so a test that looks for such text in
+     * what poppler draws asks for this first.
+     */
+    private function requireViewerFont(): void
+    {
+        static $drawn = null;
+
+        if ($drawn === null) {
+            $doc = PdfDocument::create();
+            $doc->addPage()->add(Text::write('Hxg')->at(72, 700)->font($doc->addFont('Helvetica'), 24));
+            $drawn = $this->shareOfColour(
+                $this->renderedRegion($doc->toString(), 72, 690, 172, 730),
+                [0, 0, 0],
+                90,
+            ) > 0.0;
+        }
+        if (!$drawn) {
+            $this->markTestSkipped('poppler has no font to draw Helvetica with.');
+        }
     }
 
     private function parsePdf(string $pdf, ?string $password = null): PdfParser

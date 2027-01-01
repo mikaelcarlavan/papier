@@ -3,6 +3,67 @@
 <h1>Changelog</h1>
 <p class="lead">All notable changes to this project are documented here.</p>
 
+<h2 id="3-3-0">[3.3.0] &mdash; 2027-01-01</h2>
+<p>Appearance streams. Form fields and annotations are written with their appearance stream &mdash; the drawing a viewer shows for them &mdash; instead of leaving each viewer to make up its own. A group of radio buttons is one field, and the flags of a field are changed one at a time.</p>
+
+<h3 id="3-3-0-fixed">Fixed</h3>
+<ul>
+  <li><strong>Form fields without an appearance</strong> &mdash; a form field is written with an appearance stream (<code>/AP</code>), drawn from its rectangle, its border and background, its value and its default appearance: the value of a text field, aligned, wrapped or set in comb cells, a password as asterisks; the label of the value of a combo box; the options of a list box, the selected one highlighted; a box with a check mark or a circle with a dot for each state of a check box and of a radio button; the caption of a push button. Fields used to be written without one, which left each viewer to draw them its own way, or not at all: the form of <code>examples/05_forms.php</code> showed no field in Ghostscript, only the options of its list box in poppler, and check boxes of the viewer's own making in Apple's PDFKit.</li>
+  <li><strong>Annotations without an appearance</strong> &mdash; squares, circles, lines with their endings, polygons, polylines, ink, the four text markups, free text, stamps, carets, the icons of notes and file attachments, and redaction marks are written with an appearance stream too. Without one, the page of <code>examples/06_annotations.php</code> came out differently in each of the three viewers it was tried in: the stamp was red capitals in Ghostscript, a black "Draft" in poppler and a crossed-out box in PDFKit, which left the polygon out; Ghostscript drew the free text letter-spaced behind stray characters, and neither it nor poppler drew the redaction mark.</li>
+  <li><strong>Groups of radio buttons</strong> &mdash; a group is written as one field whose kids are the widgets of its buttons: each kid has a <code>/Parent</code>, an appearance for <code>Off</code> and one for its export value, and no name, type, flags or value of its own. A group built as the documentation described came out as one field per button &mdash; <code>Size.small</code>, <code>Size.medium</code>, <code>Size.large</code> &mdash; with no appearance to switch between and no reference to the group: <code>qpdf --check</code> reported an invalid <code>/Parent</code> for each. Every kid added with <code>addKid()</code> now gets its <code>/Parent</code>, radio button or not.</li>
+  <li><strong>Field flags</strong> &mdash; <code>setReadOnly()</code> set the flag word to 1 or 0 and so erased every other flag: a multiline text field was no longer multiline, and a radio button, a combo box or a push button stopped being one, since the bit that says so is a flag as well. It now changes its own bit, as <code>setRequired()</code> always did. <code>setFlags()</code> keeps the bit of the field's kind: <code>$combo-&gt;setFlags(ComboBoxField::FLAG_EDIT)</code> used to clear the one that makes a choice field a combo box. <code>ListBoxField::FLAG_COMMIT_ON_SEL</code> is bit 27, as the standard has it; it was bit 26.</li>
+  <li><strong>Line annotations</strong> &mdash; the constructor of <code>LineAnnotation</code> writes the <code>/L</code> array. It was written by <code>finalize()</code> only, and a line built without that call lacked a required entry.</li>
+  <li><strong>Text markup annotations</strong> &mdash; a highlight, an underline, a strike-out or a squiggly underline has <code>/QuadPoints</code> from the start: its rectangle, until <code>setQuadPoints()</code> says where the text is. The entry is required, and poppler reports a text markup without it as an error. The comment of <code>HighlightAnnotation::setQuadPoints()</code> asked for the corners counter-clockwise from the lower left; the four classes now ask for them in rows &mdash; top left, top right, bottom left, bottom right &mdash; the order Ghostscript, poppler and PDFKit read.</li>
+  <li><strong>Form fields on paper</strong> &mdash; the widget of a field carries the Print flag (<code>/F 4</code>). Without it a field is shown on the screen and left off the printed page: Ghostscript, which by default renders a page as it would be printed, showed none of the values of a filled form.</li>
+  <li><strong>Fonts of a form</strong> &mdash; the form's default resources (<code>/DR</code>) hold the fonts that the default appearance of the form and of its fields name, as the standard requires. Nothing was written unless the caller built the dictionary by hand, and the empty one the documentation suggested made poppler report an unknown font. A font embedded as a subset gains the glyphs of the values of the fields that use it.</li>
+  <li><strong><code>FormFiller</code></strong>
+    <ul>
+      <li>The appearance drawn for a new value keeps the border, the background and the alignment of the field. They were dropped: a right-aligned amount came out on the left, without its box.</li>
+      <li>A combo box shows the label of its new value, and a list box its options, the selected one highlighted. Both showed the export value alone.</li>
+      <li><code>setCheckbox($name, true)</code> turns a box on in the state its appearances name. It wrote <code>/Yes</code> whatever that state was called.</li>
+      <li>A string selects a button of a radio group by its export value, and the other buttons are switched off.</li>
+      <li>Every widget of a field that has several is drawn again, and so is a widget written inside its field rather than as an object of its own.</li>
+      <li>A check box that has no appearance is given the two it switches between. It was given a value, and nothing to show for it.</li>
+      <li>A standard font found in the form's resources is used again. A second copy of Helvetica was added to the file.</li>
+      <li>Field names written in PDFDocEncoding are decoded: <code>prénom</code> was returned as an invalid UTF-8 string.</li>
+      <li>A field tree that loops &mdash; a field that lists its own parent among its kids &mdash; is read once. It exhausted the memory.</li>
+      <li><code>save()</code> can be called again, after more values are set or not: each call starts from the file that was opened. A second call used to return a different file.</li>
+    </ul>
+  </li>
+</ul>
+
+<h3 id="3-3-0-changed">Changed</h3>
+<ul>
+  <li>Appearance streams are generated by default. A field or an annotation that already has an <code>/AP</code> entry &mdash; from <code>setAppearance()</code>, for one &mdash; keeps it, and <code>$doc-&gt;generateAppearances(false)</code> leaves out the ones the library would draw. The objects the caller holds are never modified: what is added goes into the copy that is written.</li>
+  <li>A check box or a radio button that is given neither a border colour nor a background is drawn with a thin black border, so that it can be seen while it is off. <code>setBorderStyle(0)</code> leaves it without one.</li>
+  <li>The <code>/Rect</code> of an annotation is widened in the file where its drawing reaches beyond the rectangle it was given: the head of an arrow, the width of a stroke, a vertex outside it. A line whose rectangle has no area &mdash; a horizontal one given its two end points &mdash; is drawn all the same.</li>
+  <li>A field that takes its default appearance or its alignment from the form has them written on it as well. Apple's PDFKit draws a text or a choice field with the entries the field carries, and leaves out those it inherits.</li>
+  <li>A radio button added to a group with <code>addKid()</code> loses the <code>/T</code>, <code>/FT</code>, <code>/Ff</code> and <code>/V</code> entries its constructor wrote; the group holds them. A button that was selected before it joined hands its selection over.</li>
+  <li><code>LineAnnotation::finalize()</code> is kept for code that calls it, and changes nothing.</li>
+  <li><code>examples/05_forms.php</code> no longer sets <code>/NeedAppearances</code> or builds <code>/DR</code> by hand, and <code>examples/06_annotations.php</code> no longer calls <code>finalize()</code>. The two form examples gain borders and a radio group, and the buttons of the first their captions.</li>
+</ul>
+
+<h3 id="3-3-0-added">Added</h3>
+<ul>
+  <li><code>PdfDocument::generateAppearances()</code> and <code>PdfWriter::setGenerateAppearances()</code> switch the generation of appearance streams off, or on again.</li>
+  <li><code>FormField::setBorderStyle()</code> sets the width and the style of a widget's border: solid, dashed or underline.</li>
+  <li><code>FormField::setWidgetFlags()</code> sets the annotation flags of a widget, and <code>FormField::WIDGET_PRINT</code> names the one it has by default.</li>
+  <li><code>PushButtonField::setCaption()</code> sets the caption drawn on a button.</li>
+  <li><code>RadioButtonField::getExportValue()</code> returns the export value of a button.</li>
+  <li>Flag constants: <code>FormField::FLAG_READ_ONLY</code>, <code>FLAG_REQUIRED</code> and <code>FLAG_NO_EXPORT</code>; <code>RadioButtonField::FLAG_RADIO</code>, <code>FLAG_NO_TOGGLE_TO_OFF</code> and <code>FLAG_RADIOS_IN_UNISON</code>; <code>PushButtonField::FLAG_PUSH_BUTTON</code>.</li>
+</ul>
+
+<h3 id="3-3-0-notes">Notes</h3>
+<ul>
+  <li>Output is not byte-identical to 3.2.0 in a document with form fields or annotations: they gain their appearance streams, and the document looks different wherever a viewer used to draw them itself.</li>
+  <li>Code that calls <code>setNeedAppearances(true)</code>, as the documentation advised, still works, but the flag tells a viewer to draw the fields itself: poppler then leaves aside the appearance streams in the file. Remove the call to have what the file holds shown.</li>
+  <li>Form fields are now printed. <code>setWidgetFlags(0)</code> gives a field that is shown on the screen only, as all of them were. Annotations are unchanged: they are printed when <code>setFlags(4)</code> says so.</li>
+  <li><code>FormFiller</code> leaves the flags of the widgets as the file has them. A form written by 3.2.0 or earlier is filled and shown, but its fields stay off the printed page until the blank form is written again.</li>
+  <li>In a PDF/A document a font has to be embedded, so nothing falls back on Helvetica: a stamp, and a field or a free text whose default appearance does not name a font of the document, are written without an appearance. PDF/A-1 allows no transparency: a highlight gets no appearance there, and the opacity of an annotation is not applied. A CMYK colour is drawn in RGB, the colour space of the output intent the library writes.</li>
+  <li><code>FormFiller</code> writes a new value in the font the field names when that is a standard font, and in Helvetica otherwise. A character Windows-1252 does not have is drawn as <code>?</code>; the value itself is stored whole.</li>
+  <li>The appearance streams were compared in Ghostscript, poppler and Apple's PDFKit. Adobe Acrobat was not tried.</li>
+</ul>
+
 <h2 id="3-2-0">[3.2.0] &mdash; 2026-12-31</h2>
 <p>Fonts and text strings. The standard fonts are measured with their own metrics, a font is checked before it is embedded, and text a person reads &mdash; field names, attachment names, signer details &mdash; is written in an encoding readers understand.</p>
 
